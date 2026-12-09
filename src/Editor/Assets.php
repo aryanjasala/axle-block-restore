@@ -63,6 +63,8 @@ final class Assets implements Service {
 			// Other people's autosaves are only listed in the post editor, to people who may edit other people's posts. The server checks again for every post.
 			'canSeeAutosaves' => 'post' === $screen->base && current_user_can( Autosaves::capability( (string) $screen->post_type ) ),
 			'userId'          => get_current_user_id(),
+			// Blocks removed since the last save are watched in the post editor only: the Site Editor saves many things at once.
+			'sinceSave'       => 'post' === $screen->base,
 		);
 		wp_add_inline_script( 'axle-block-restore-matching', 'window.axleBlockRestore.config = ' . wp_json_encode( $config ) . ';' );
 		wp_register_script(

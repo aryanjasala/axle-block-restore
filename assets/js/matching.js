@@ -36,6 +36,24 @@
 			.trim();
 	}
 
+	// Scripts written without spaces between words: Thai, Japanese kana, Chinese and Korean.
+	var UNSPACED = /[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+
+	/**
+	 * How many words a text has. A long run of a script written without spaces counts one word per two characters.
+	 *
+	 * @param {string} text Text.
+	 * @return {number} Words.
+	 */
+	function wordCount( text ) {
+		return String( text || '' )
+			.split( /\s+/ )
+			.filter( Boolean )
+			.reduce( function ( total, part ) {
+				return total + ( part.length > 4 && UNSPACED.test( part ) ? Math.ceil( part.length / 2 ) : 1 );
+			}, 0 );
+	}
+
 	/**
 	 * Word overlap between two texts, from 0 (nothing shared) to 1 (same words).
 	 *
@@ -1374,6 +1392,7 @@
 
 	return {
 		textFromMarkup: textFromMarkup,
+		wordCount: wordCount,
 		similarity: similarity,
 		flatten: flatten,
 		rankCandidates: rankCandidates,

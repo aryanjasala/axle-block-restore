@@ -1403,7 +1403,7 @@
 	 * @param {Object} props Loaded revisions and their state, the blocks of what is being edited, restore callbacks.
 	 * @return {Element} View.
 	 */
-	function RemovedBlocks( { revisions, loading, error, none, hasMore, loadMore, retry, noun, blocks, canInsertBelow, onPlace, onEnd, onBelow } ) {
+	function RemovedBlocks( { revisions, loading, error, none, hasMore, loadMore, retry, noun, blocks, recent, canInsertBelow, onPlace, onEnd, onBelow } ) {
 		const limit = useMemo( removedRevisions, [] );
 		const similar = useMemo( removedSimilarity, [] );
 		const looked = revisions.slice( 0, limit );
@@ -1442,34 +1442,92 @@
 			return map;
 		}, [ revisions ] );
 
+		// Blocks removed since the last save, or by it, that are not back. They come first, from the editor's own copy of the
+		// last save, so they show without revisions too, and the revision list below leaves them out.
+		const recentGroups = useMemo( () => {
+			const nowPrints = new Set( currentAll.map( ( item ) => item.print ) );
+			const listed = new Set();
+			return ( recent || [] )
+				.map( ( group ) =>
+					Object.assign( {}, group, {
+						entries: group.entries.filter( ( entry ) => {
+							const fresh = ! nowPrints.has( entry.print ) && ! listed.has( entry.print );
+							listed.add( entry.print );
+							return fresh;
+						} ),
+					} )
+				)
+				.filter( ( group ) => group.entries.length );
+		}, [ recent, currentAll ] );
+		const recentPrints = new Set( [].concat( ...recentGroups.map( ( group ) => group.entries.map( ( entry ) => entry.print ) ) ) );
+		const older = removed.filter( ( entry ) => ! recentPrints.has( entry.print ) );
+		// One primary action per view, as in core: the first block listed.
+		let primaryLeft = true;
+		const firstVariant = () => {
+			const variant = primaryLeft ? 'primary' : 'secondary';
+			primaryLeft = false;
+			return variant;
+		};
+
+		const recentView = recentGroups.map( ( group ) =>
+			el(
+				'div',
+				{ key: group.key, className: 'axle-block-restore-recent', role: 'group', 'aria-labelledby': 'axle-block-restore-recent-' + group.key },
+				el( 'h3', { id: 'axle-block-restore-recent-' + group.key, className: 'axle-block-restore-group-title' }, group.title ),
+				group.entries.map( ( entry ) =>
+					el( BlockCard, {
+						key: group.key + ':' + entry.path.join( '.' ) + ':' + entry.print.length,
+						item: entry,
+						// The sidebar said these were removed, so the card does too, whatever sits at their old place now.
+						status: { type: 'removed', label: __( 'Removed', 'axle-block-restore' ) },
+						meta: entry.path.length > 1 ? el( 'p', { className: 'axle-block-restore-card__meta' }, __( 'Was inside another block', 'axle-block-restore' ) ) : null,
+						actions: el(
+							Fragment,
+							null,
+							el( Button, { variant: firstVariant(), onClick: () => onPlace( entry, { all: group.items }, currentAll ) }, __( 'Put it back where it was', 'axle-block-restore' ) ),
+							canInsertBelow && el( Button, { variant: 'secondary', onClick: () => onBelow( entry ) }, __( 'Insert below the selected block', 'axle-block-restore' ) ),
+							el( Button, { variant: 'secondary', onClick: () => onEnd( entry ) }, __( 'Insert at the end', 'axle-block-restore' ) )
+						),
+					} )
+				)
+			)
+		);
+		const withRecent = ( rest ) => ( recentView.length ? el( Fragment, null, recentView, rest ) : rest );
+
 		if ( error ) {
-			return el( Notice, { status: 'error', isDismissible: false, actions: [ { label: __( 'Try again', 'axle-block-restore' ), onClick: retry } ] }, error );
+			return withRecent( el( Notice, { status: 'error', isDismissible: false, actions: [ { label: __( 'Try again', 'axle-block-restore' ), onClick: retry } ] }, error ) );
 		}
 		if ( none ) {
-			return el(
-				Notice,
-				{ status: 'info', isDismissible: false },
-				/* translators: %s: what is being edited, e.g. "template". */
-				sprintf( __( 'This %s still comes from the theme, so it has no revisions and nothing has been removed from it yet.', 'axle-block-restore' ), noun )
+			return withRecent(
+				el(
+					Notice,
+					{ status: 'info', isDismissible: false },
+					/* translators: %s: what is being edited, e.g. "template". */
+					sprintf( __( 'This %s still comes from the theme, so it has no revisions and nothing has been removed from it yet.', 'axle-block-restore' ), noun )
+				)
 			);
 		}
 		if ( loading && ! looked.length ) {
-			return el( 'p', { className: 'axle-block-restore-loading', role: 'status', 'aria-busy': 'true' }, el( Spinner ), ' ', __( 'Looking through revisions…', 'axle-block-restore' ) );
+			return withRecent( el( 'p', { className: 'axle-block-restore-loading', role: 'status', 'aria-busy': 'true' }, el( Spinner ), ' ', __( 'Looking through revisions…', 'axle-block-restore' ) ) );
 		}
 		if ( ! looked.length ) {
-			return el(
-				Notice,
-				{ status: 'info', isDismissible: false },
-				/* translators: %s: what is being edited, e.g. "post". */
-				sprintf( __( 'This %s has no revisions yet, so nothing can have been removed from it.', 'axle-block-restore' ), noun )
+			return withRecent(
+				el(
+					Notice,
+					{ status: 'info', isDismissible: false },
+					recentView.length
+						? __( 'There are no revisions yet to look further back in.', 'axle-block-restore' )
+						: /* translators: %s: what is being edited, e.g. "post". */
+						  sprintf( __( 'This %s has no revisions yet, so nothing can have been removed from it.', 'axle-block-restore' ), noun )
+				)
 			);
 		}
 
 		const summary =
 			sprintf(
 				/* translators: %d: number of removed blocks. */
-				_n( '%d removed block found.', '%d removed blocks found.', removed.length, 'axle-block-restore' ),
-				removed.length
+				_n( '%d removed block found.', '%d removed blocks found.', older.length, 'axle-block-restore' ),
+				older.length
 			) +
 			' ' +
 			sprintf(
@@ -1481,14 +1539,18 @@
 		return el(
 			Fragment,
 			null,
+			recentView,
+			recentView.length > 0 && el( 'h3', { className: 'axle-block-restore-group-title' }, __( 'In revisions', 'axle-block-restore' ) ),
 			el( 'p', { className: 'axle-block-restore-summary', role: 'status' }, summary, loading && el( Fragment, null, ' ', el( Spinner ) ) ),
-			! removed.length &&
+			! older.length &&
 				el(
 					Notice,
 					{ status: 'info', isDismissible: false },
-					__( 'No block from these revisions is missing from the post. Blocks that were only edited are not listed.', 'axle-block-restore' )
+					recentView.length
+						? __( 'Nothing else from these revisions is missing from the post.', 'axle-block-restore' )
+						: __( 'No block from these revisions is missing from the post. Blocks that were only edited are not listed.', 'axle-block-restore' )
 				),
-			removed.map( ( entry ) => {
+			older.map( ( entry ) => {
 				const revision = byId[ entry.revisionId ];
 				const author = revision && revision.axle_block_restore_author;
 				const older = entry.revisionIds.length - 1;
@@ -1519,7 +1581,7 @@
 					actions: el(
 						Fragment,
 						null,
-						el( Button, { variant: 'primary', onClick: () => onPlace( entry, revision, currentAll ) }, __( 'Put it back where it was', 'axle-block-restore' ) ),
+						el( Button, { variant: firstVariant(), onClick: () => onPlace( entry, revision, currentAll ) }, __( 'Put it back where it was', 'axle-block-restore' ) ),
 						canInsertBelow && el( Button, { variant: 'secondary', onClick: () => onBelow( entry ) }, __( 'Insert below the selected block', 'axle-block-restore' ) ),
 						el( Button, { variant: 'secondary', onClick: () => onEnd( entry ) }, __( 'Insert at the end', 'axle-block-restore' ) )
 					),
@@ -1767,12 +1829,23 @@
 				const postType = select( 'core' ).getPostType( entity.postType );
 				let target = null;
 
+				const editor = select( 'core/editor' );
+				// The post itself, not a template or part: when the editor shows the template around it, its blocks are inside Post Content.
+				const isPost = entity.postType === editor.getCurrentPostType() && String( entity.id ) === String( editor.getCurrentPostId() ) && -1 === [ 'wp_template', 'wp_template_part' ].indexOf( entity.postType );
+				const contentRoot = isPost ? postContentRoot( select ) : undefined;
+
 				if ( clientId && blockEditor.getBlock( clientId ) ) {
 					const parents = blockEditor.getBlockParents( clientId );
 					const names = parents.map( ( id ) => blockEditor.getBlockName( id ) );
-					// Paths count from the root of the entity the block belongs to: below its template part, if it is in one.
+					// Paths count from the root of the entity the block belongs to: below its template part, or below Post Content.
 					const partAt = names.lastIndexOf( 'core/template-part' );
-					const base = 'wp_template_part' === entity.postType && partAt !== -1 ? parents.slice( partAt + 1 ) : parents;
+					const contentAt = contentRoot ? parents.indexOf( contentRoot ) : -1;
+					let base = parents;
+					if ( 'wp_template_part' === entity.postType && partAt !== -1 ) {
+						base = parents.slice( partAt + 1 );
+					} else if ( contentAt !== -1 ) {
+						base = parents.slice( contentAt + 1 );
+					}
 					target = Object.assign( describe( blockEditor.getBlock( clientId ) ), {
 						path: base.concat( clientId ).map( ( id ) => blockEditor.getBlockIndex( id ) ),
 						rootClientId: blockEditor.getBlockRootClientId( clientId ),
@@ -1780,10 +1853,10 @@
 					} );
 				}
 
-				// Blocks of the entity: inside the template part for a block that lives in one, else the whole editor.
-				let blocks = blockEditor.getBlocks();
-				let rootId;
-				if ( clientId && 'wp_template_part' === entity.postType && entity.postType !== select( 'core/editor' ).getCurrentPostType() ) {
+				// Blocks of the entity: inside the template part for a block that lives in one, inside Post Content when the editor shows the template around the post, else the whole editor.
+				let blocks = blockEditor.getBlocks( contentRoot );
+				let rootId = contentRoot;
+				if ( clientId && 'wp_template_part' === entity.postType && entity.postType !== editor.getCurrentPostType() ) {
 					const holderId = blockEditor
 						.getBlockParents( clientId, true )
 						.find( ( id ) => 'core/template-part' === blockEditor.getBlockName( id ) );
@@ -1796,6 +1869,7 @@
 				const record = isTemplate ? select( 'core' ).getEntityRecord( 'postType', entity.postType, entity.id ) : null;
 
 				return {
+					isPost,
 					post: {
 						fromTheme: !! record && ! record.wp_id,
 						postType: entity.postType,
@@ -1863,6 +1937,21 @@
 		}, [] ); // eslint-disable-line react-hooks/exhaustive-deps
 
 		const current = useMemo( () => data.blocks.map( describe ), [ data.blocks ] );
+		const since = useSinceSave();
+		// Blocks removed since the last save, and by it, from the editor's own copy of the post.
+		const recent = useMemo( () => {
+			const groups = [];
+			if ( ! data.isPost ) {
+				return groups;
+			}
+			if ( since.removed.length ) {
+				groups.push( { key: 'since', title: __( 'Removed since the last save', 'axle-block-restore' ), entries: since.removed, items: since.items } );
+			}
+			if ( since.lastSave ) {
+				groups.push( { key: 'last', title: __( 'Removed by your last save', 'axle-block-restore' ), entries: since.lastSave.removed, items: since.lastSave.items } );
+			}
+			return groups;
+		}, [ since, data.isPost ] );
 		// The selected block counts as a place to insert below only when it belongs to what is being edited.
 		const below = useMemo( () => {
 			const found = data.selectedId ? matching.flatten( data.blocks ).find( ( item ) => item.block.clientId === data.selectedId ) : null;
@@ -2335,6 +2424,7 @@
 			retry,
 			noun: data.post.noun,
 			blocks: data.blocks,
+			recent,
 			canInsertBelow: !! below,
 			onPlace: ( entry, revision, all ) => putBack( 'place', entry, revision, all ),
 			onEnd: ( entry ) => putBack( 'end', entry ),
@@ -2524,7 +2614,199 @@
 			.catch( () => result( null ) );
 	}
 
+	/**
+	 * The block that holds the post's own blocks when the editor shows the template around them, or undefined.
+	 *
+	 * @return {string|undefined} Client ID of the Post Content block.
+	 */
+	function postContentRoot( select ) {
+		const reader = ( select || wp.data.select )( 'core/block-editor' );
+		const found = reader.getBlocksByName ? reader.getBlocksByName( 'core/post-content' ) : [];
+		return found && found.length ? found[ 0 ] : undefined;
+	}
+
+	/**
+	 * Blocks with text that are gone since the last save, worked out in the background while someone edits the post.
+	 *
+	 * The last save is the post as it was when the editor opened, or after the last save someone asked for, read from
+	 * the editor's copy of the saved post, so it works with no revisions too. An autosave does not move it: a draft's
+	 * autosave writes the post itself, and a removal must not slip through that way. A block counts when nothing like
+	 * it is left in the post (the same matching as the Removed blocks view) and it has at least a few words or an
+	 * anchor. Only the post editor uses this.
+	 */
+	const sinceSave = ( function () {
+		const listeners = new Set();
+		const described = new WeakMap();
+		let started = false;
+		let state = { removed: [], items: [], lastSave: null, saveCount: 0 };
+		let baseline = null;
+		let saved = { raw: null, items: [] };
+		let seen = {};
+		let saving = false;
+		let beforeSave = null;
+		let timer = 0;
+
+		// A block's description is kept as long as the block object lives, so unchanged blocks are not printed again.
+		const describeOnce = ( block ) => {
+			let found = described.get( block );
+			if ( ! found ) {
+				found = describe( block );
+				described.set( block, found );
+			}
+			return found;
+		};
+
+		const emit = ( next ) => {
+			state = Object.assign( {}, state, next );
+			listeners.forEach( ( listener ) => listener( state ) );
+		};
+
+		// The saved content of the post, as the editor has it.
+		const savedRaw = () => {
+			const post = wp.data.select( 'core/editor' ).getCurrentPost() || {};
+			return 'string' === typeof post.content ? post.content : ( post.content && post.content.raw ) || '';
+		};
+
+		// The post as it was last saved, parsed once per save.
+		const savedItems = () => {
+			const raw = null === baseline ? savedRaw() : baseline;
+			if ( raw !== saved.raw ) {
+				saved = { raw, items: matching.flatten( parse( raw ) ).map( ( item ) => Object.assign( describe( item.block ), { path: item.path } ) ) };
+			}
+			return saved.items;
+		};
+
+		const minWords = () => {
+			/**
+			 * Filters how many words a removed block needs before it counts as removed since the last save. A block with an anchor always counts.
+			 *
+			 * @param {number} words Default 5.
+			 */
+			return Math.max( 1, parseInt( applyFilters( 'axleBlockRestore.sinceSaveMinWords', 5 ), 10 ) || 5 );
+		};
+
+		const hasAnchor = ( block ) => anchorKeysFor( block.name ).some( ( key ) => 'string' === typeof block.attributes[ key ] && '' !== block.attributes[ key ] );
+
+		// Blocks of the last save with text that have nothing like them in the editor now.
+		const compute = () => {
+			const editor = wp.data.select( 'core/editor' );
+			// Nothing changed since the last save: nothing can be gone. (A draft's autosave saves the post, so check that too.)
+			if ( ! editor.isEditedPostDirty() && ( null === baseline || savedRaw() === baseline ) ) {
+				return [];
+			}
+			const now = matching.flatten( wp.data.select( 'core/block-editor' ).getBlocks( postContentRoot() ) ).map( ( item ) => Object.assign( {}, describeOnce( item.block ), { path: item.path } ) );
+			const least = minWords();
+			const found = matching
+				.removedBlocks( [ { id: 'last-save', items: savedItems() } ], now, { similarity: removedSimilarity() } )
+				.filter( ( entry ) => matching.wordCount( entry.text ) >= least || hasAnchor( entry.block ) );
+
+			/**
+			 * Filters the blocks counted as removed since the last save.
+			 *
+			 * @param {Object[]} entries Each has name, title, text, path (in the last save), block and rewritten.
+			 * @param {Object}   details `postId` of the post.
+			 */
+			const filtered = applyFilters( 'axleBlockRestore.sinceSaveBlocks', found, { postId: editor.getCurrentPostId() } );
+			return Array.isArray( filtered ) ? filtered : found;
+		};
+
+		// A save that drops a few lines is normal editing. One that drops a whole section, or a block other pages link to, gets a notice.
+		const worthNotice = ( entries ) => {
+			const words = entries.reduce( ( total, entry ) => total + matching.wordCount( entry.text ), 0 );
+
+			/**
+			 * Filters whether a save that removed blocks with text shows a notice offering to put them back.
+			 *
+			 * @param {boolean}  show    Default true when the save removed 3 or more such blocks, 100 or more words, or a block with an anchor.
+			 * @param {Object[]} entries The removed blocks: name, title, text, path and block.
+			 */
+			return !! applyFilters( 'axleBlockRestore.removedOnSaveNotice', entries.length >= 3 || words >= 100 || entries.some( ( entry ) => hasAnchor( entry.block ) ), entries );
+		};
+
+		const sameList = ( a, b ) => a.length === b.length && a.every( ( entry, index ) => entry.print === b[ index ].print );
+
+		const update = () => {
+			timer = 0;
+			const removed = compute();
+			if ( ! sameList( removed, state.removed ) ) {
+				emit( { removed, items: saved.items } );
+			}
+		};
+
+		const tick = () => {
+			const editor = wp.data.select( 'core/editor' );
+			const nowSaving = editor.isSavingPost() && ! editor.isAutosavingPost();
+			if ( null === baseline && editor.getCurrentPostId() ) {
+				baseline = savedRaw();
+			}
+
+			// The save sends what the editor holds now, so note what it leaves out, against the save before it.
+			if ( nowSaving && ! saving ) {
+				window.clearTimeout( timer );
+				timer = 0;
+				beforeSave = { removed: compute(), items: savedItems() };
+			}
+			if ( ! nowSaving && saving ) {
+				const succeeded = editor.didPostSaveRequestSucceed();
+				const before = beforeSave;
+				beforeSave = null;
+				if ( succeeded ) {
+					baseline = savedRaw();
+				}
+				if ( succeeded && before ) {
+					emit( { removed: [], items: [], lastSave: before.removed.length ? Object.assign( before, { notice: worthNotice( before.removed ) } ) : null, saveCount: state.saveCount + 1 } );
+				}
+			}
+			saving = nowSaving;
+
+			// Work it out again a moment after the blocks, the saved post or the unsaved state change.
+			const next = { blocks: wp.data.select( 'core/block-editor' ).getBlocks( postContentRoot() ), post: editor.getCurrentPost(), dirty: editor.isEditedPostDirty() };
+			if ( next.blocks !== seen.blocks || next.post !== seen.post || next.dirty !== seen.dirty ) {
+				seen = next;
+				if ( ! saving ) {
+					window.clearTimeout( timer );
+					timer = window.setTimeout( update, 800 );
+				}
+			}
+		};
+
+		return {
+			/**
+			 * Starts watching the editor. Only the first call does anything.
+			 */
+			start() {
+				if ( started ) {
+					return;
+				}
+				started = true;
+				wp.data.subscribe( tick );
+				tick();
+			},
+			get: () => state,
+			subscribe( listener ) {
+				listeners.add( listener );
+				return () => listeners.delete( listener );
+			},
+		};
+	} )();
+
+	/**
+	 * What was removed since the last save, kept current.
+	 *
+	 * @return {{removed: Object[], items: Object[], lastSave: (Object|null), saveCount: number}} Removed blocks now, the last save they are measured against, and what the last save itself removed.
+	 */
+	function useSinceSave() {
+		const [ value, setValue ] = useState( sinceSave.get );
+		useEffect( () => {
+			setValue( sinceSave.get() );
+			return sinceSave.subscribe( setValue );
+		}, [] );
+		return value;
+	}
+
 	window.axleBlockRestore = window.axleBlockRestore || {};
+	window.axleBlockRestore.sinceSave = sinceSave;
+	window.axleBlockRestore.useSinceSave = useSinceSave;
 	window.axleBlockRestore.RestoreModal = RestoreModal;
 	window.axleBlockRestore.resolveDeepLink = resolveDeepLink;
 	window.axleBlockRestore.resolveEntity = resolveEntity;
