@@ -225,3 +225,26 @@
 	background: transparent;
 	font-weight: 600;
 }
+
+/* Blocks removed since the last save, at the top of Removed blocks. */
+.axle-block-restore-recent {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.axle-block-restore-group-title {
+	margin: 0;
+	font-size: 13px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+/* The line in the Summary panel of the document sidebar. */
+.axle-block-restore-sidebar {
+	width: 100%;
+}
+
+.axle-block-restore-sidebar__removed {
+	margin: 0 0 4px;
+}

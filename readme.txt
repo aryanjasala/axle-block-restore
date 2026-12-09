@@ -35,10 +35,13 @@ Every restore has **Insert below as a copy**. The old version goes under the cur
 
 **Bring back a deleted block**
 
-1. Open the editor's main menu (⋮ at the top right).
-2. Choose **Restore blocks from a revision**. From WordPress 7.2 it is in the **Panels** submenu.
-3. Pick a revision. Its blocks are labelled **Not in the post now**, **Changed since** or **Same as now**.
-4. Click **Restore it here** to put a deleted block back where it was.
+1. Click **Restore blocks from a revision** in the Summary panel of the document sidebar, or choose it in the editor's main menu (⋮ at the top right; from WordPress 7.2 it is in the **Panels** submenu).
+2. Pick a revision. Its blocks are labelled **Not in the post now**, **Changed since** or **Same as now**.
+3. Click **Restore it here** to put a deleted block back where it was.
+
+**Catch a deletion before it sticks**
+
+Deleted a section by mistake and kept typing? While you edit, the document sidebar says how many blocks with text you removed since the last save, with **Show them**. They are listed first under **Removed blocks**, each with **Put it back where it was**. This works from the editor's own copy of the last save, so it needs no revisions. If a save removes a whole section (three or more blocks with text, 100 words, or a block with an anchor), a notice after the save offers them back. Short lines you delete in normal editing never trigger it.
 
 **Find text you deleted**
 
@@ -95,7 +98,7 @@ Blocks have no permanent ID between saves, so it compares blocks of the same typ
 
 = Where is the option? I can't see it. =
 
-It appears in the block editor for post types that keep revisions, such as posts and pages. If revisions are turned off for the site (`WP_POST_REVISIONS` set to `false`), there is nothing to restore from.
+It appears in the block editor for post types that keep revisions, such as posts and pages: in the Summary panel of the document sidebar, in each block's menu (⋮), in the editor's main menu (from WordPress 7.2 under **Panels**), and in the command palette. If revisions are turned off for the site (`WP_POST_REVISIONS` set to `false`), there is nothing to restore from.
 
 = Does it work in the Site Editor? =
 
@@ -112,6 +115,10 @@ At the newest 200 revisions, a page at a time, then it offers **Look further bac
 = How far back does the removed blocks list look? =
 
 At the newest 20 revisions. Developers can change that with the `axleBlockRestore.removedRevisions` filter. A block you only edited is not "removed": it has to have no block of the same type with similar words left in the post. A rewritten block is listed with the label **Rewritten since**.
+
+= Will it nag me every time I delete something? =
+
+No. The sidebar only counts blocks with at least five words, or an anchor, and the notice after a save only shows when that save removed three or more of them, 100 words, or a block with an anchor. Developers can change both with the `axleBlockRestore.sinceSaveMinWords` and `axleBlockRestore.removedOnSaveNotice` filters, or turn the whole thing off with `axleBlockRestore.sinceSaveEnabled`.
 
 = Does it work in locked templates? =
 

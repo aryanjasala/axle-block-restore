@@ -109,6 +109,20 @@ Each card shows the block type, an excerpt, who saved the last revision that had
 
 Each is one editor change: one Ctrl+Z undoes it. The view says when it is loading, when the revisions could not load (with **Try again**), and when nothing was removed. It works in the post editor and in the Site Editor.
 
+## Removed since the last save
+
+In the post editor, the plugin keeps track of blocks with text that are gone since the last save. The last save is the post as it was when the editor opened, or after the last save someone clicked: the editor's own copy of the saved post, so this works without revisions too. An autosave does not move it (a draft's autosave writes the post itself). A block counts when the Removed blocks matching finds nothing like it left in the post, and it has at least five words (`axleBlockRestore.sinceSaveMinWords`; text in scripts without spaces counts two characters as a word) or an anchor. Blocks inside a removed block are counted with it. The work runs a moment after you stop changing blocks, and only while the post has unsaved changes.
+
+| Where | Shows |
+| --- | --- |
+| Document sidebar, Summary panel | "You removed 3 blocks with text since the last save." with **Show them**, which opens **Removed blocks**. Below it, **Restore blocks from a revision** opens the window, whatever was removed (WordPress 7.2 moved the editor menu item to Options > Panels) |
+| **Removed blocks**, at the top | **Removed since the last save**, then **Removed by your last save**: the blocks the last save left out that are not back yet. Each has **Put it back where it was** (placed against the save it was in), **Insert below the selected block** and **Insert at the end**. The revision list below leaves them out |
+| A notice after a save | "Your last save removed 3 blocks with text. Put them back?" with **Show removed blocks**. Only when that save removed three or more such blocks, 100 words or more, or a block with an anchor (`axleBlockRestore.removedOnSaveNotice`). The next save takes it away |
+
+Nothing is put back or saved without a click. `axleBlockRestore.sinceSaveEnabled` turns all of it off; `axleBlockRestore.sidebarEntry` hides the sidebar line. The Site Editor saves many things at once, so it does not track this.
+
+The whole-post view, Removed blocks and the inserts work on the post's own blocks also when the editor shows the template around them: those blocks are inside Post Content.
+
 ## Copying a block from another post
 
 **Another post** searches the posts and pages you can edit, by title or text, and leaves out the post you are editing. Pick one, choose **Current version** or one of its revisions, optionally filter its blocks by text, then **Insert below the selected block** or **Insert at the end** on any block, nested ones included. The block is copied, so the other post does not change. It is one editor change, like every restore.
@@ -280,6 +294,13 @@ JavaScript, through `wp.hooks`:
 | `axleBlockRestore.deepLinkEnabled` | filter | `( boolean enabled, { revision, path, anchor, clientId } link )`. Whether a history link opens the window. Default true |
 | `axleBlockRestore.deepLinkOpened` | action | `( { clientId, revision, missing } )`. A history link opened the window. `clientId` is the block it was matched to now, or null. `missing` is true when the link named a block that is not in the post any more |
 | `axleBlockRestore.restoredMessage` | filter | `( string message, string mode )`. The message of the notice after a restore or insert |
+| `axleBlockRestore.sinceSaveEnabled` | filter | `( boolean enabled )`. Whether the post editor tracks blocks with text removed since the last save: the sidebar line, the list at the top of Removed blocks and the notice after a save. Default true |
+| `axleBlockRestore.sinceSaveMinWords` | filter | `( number words )`. Words a removed block needs to count. A block with an anchor always counts. Default 5 |
+| `axleBlockRestore.sinceSaveBlocks` | filter | `( Object[] entries, { postId } )`. The blocks counted as removed since the last save. Each has `name`, `title`, `text`, `path` (in the last save), `block` and `rewritten` |
+| `axleBlockRestore.removedOnSaveNotice` | filter | `( boolean show, Object[] entries )`. Whether a save that removed blocks with text shows the notice. Default true for three or more blocks, 100 words or more, or a block with an anchor |
+| `axleBlockRestore.removedOnSaveMessage` | filter | `( string message, Object[] entries )`. The text of that notice |
+| `axleBlockRestore.removedOnSave` | action | `( { entries, postId } )`. A save removed blocks with text and the notice offered them back |
+| `axleBlockRestore.sidebarEntry` | filter | `( boolean show )`. Whether the document sidebar's Summary panel has the plugin's line. Default true |
 | `axleBlockRestore.refusedMessage` | filter | `( string message, string mode )`. The message the window shows when the editor refuses a restore (a locked template, or a place that only takes some blocks) |
 | `axleBlockRestore.copyPostTypes` | filter | `( string[] postTypes )`. Post types the Another post view offers. Can only narrow the PHP list. An empty array hides the view |
 | `axleBlockRestore.attributeRole` | filter | `( string role, string name, string blockName, Object schema )`. Whether an attribute is `content`, `style` or `keep` for a partial restore. Default from `block.json` `role`, the attribute's source and the style list. Any other return value is ignored |
@@ -287,7 +308,7 @@ JavaScript, through `wp.hooks`:
 | `axleBlockRestore.restoreModes` | filter | `( string[] modes )`. Ways to restore one block: `replace`, `content`, `style`. Default all three. `replace` is always kept, unknown names are dropped |
 | `axleBlockRestore.commands` | filter | `( Object[] commands, string\|null blockId )`. Command palette entries, each `{ name, label, icon, callback }`. Add, change or remove entries |
 | `axleBlockRestore.opened` | action | `( { clientId, postType, postId, focusSearch, view } )`. The window opened. `view` is `revisions`, `history`, `removed` or `other`. `clientId` is null for the whole post, template, part or pattern. Template and part IDs look like `theme//slug` |
-| `axleBlockRestore.restored` | action | `( { mode, block, revisionId, postId, postType } )`. A block came back. `mode` is `replace`, `content`, `style`, `insert-after`, `replace-at`, `insert-at`, `insert-below`, `inner-replace`, `inner-insert`, `inner-insert-below`, `removed-place`, `removed-end`, `removed-below`, `other-post-below` or `other-post-end`. For the last two the details also have `sourcePostId` and `sourcePostType`, and `revisionId` is a revision of that post or `current` |
+| `axleBlockRestore.restored` | action | `( { mode, block, revisionId, postId, postType } )`. A block came back. `mode` is `replace`, `content`, `style`, `insert-after`, `replace-at`, `insert-at`, `insert-below`, `inner-replace`, `inner-insert`, `inner-insert-below`, `removed-place`, `removed-end`, `removed-below`, `other-post-below` or `other-post-end`. A block removed since the last save comes back as `removed-place`, `removed-end` or `removed-below` with `revisionId` `last-save`. For the last two the details also have `sourcePostId` and `sourcePostType`, and `revisionId` is a revision of that post or `current` |
 
 ```js
 // No restoring for reusable blocks, and log every restore.

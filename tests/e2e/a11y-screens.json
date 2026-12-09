@@ -635,6 +635,35 @@
           "--reassign=1"
         ]
       ]
+    },
+    {
+      "name": "Document sidebar, blocks removed since the last save",
+      "setup": [
+        { "wp": ["post", "create", "--post_title=Pricing", "--post_status=publish", "--porcelain"], "save": "post" },
+        ["post", "update", "{post}", "--post_content=<!-- wp:paragraph --><p>Our basic plan costs ten dollars a month for one person.</p><!-- /wp:paragraph -->\n\n<!-- wp:paragraph --><p>The team plan costs forty dollars a month for five people.</p><!-- /wp:paragraph -->\n\n<!-- wp:paragraph --><p>Every plan comes with a thirty day free trial and no card.</p><!-- /wp:paragraph -->\n\n<!-- wp:paragraph --><p>Questions about billing go to the help desk any day of the week.</p><!-- /wp:paragraph -->"]
+      ],
+      "editor": "{post}",
+      "include": [".axle-block-restore-sidebar"],
+      "steps": [
+        { "evaluate": "( () => { const blocks = window.wp.data.select( 'core/block-editor' ).getBlocks(); window.wp.data.dispatch( 'core/block-editor' ).removeBlocks( [ blocks[ 0 ].clientId, blocks[ 1 ].clientId ], false ); const editPost = window.wp.data.dispatch( 'core/edit-post' ); if ( editPost && editPost.openGeneralSidebar ) { editPost.openGeneralSidebar( 'edit-post/document' ); } } )()" },
+        { "waitFor": ".axle-block-restore-sidebar__removed" }
+      ],
+      "cleanup": [["post", "delete", "{post}", "--force"]]
+    },
+    {
+      "name": "Removed blocks, with blocks removed since the last save",
+      "setup": [
+        { "wp": ["post", "create", "--post_title=Pricing", "--post_status=publish", "--porcelain"], "save": "post" },
+        ["post", "update", "{post}", "--post_content=<!-- wp:paragraph --><p>Our basic plan costs ten dollars a month for one person.</p><!-- /wp:paragraph -->\n\n<!-- wp:paragraph --><p>The team plan costs forty dollars a month for five people.</p><!-- /wp:paragraph -->\n\n<!-- wp:paragraph --><p>Every plan comes with a thirty day free trial and no card.</p><!-- /wp:paragraph -->\n\n<!-- wp:paragraph --><p>Questions about billing go to the help desk any day of the week.</p><!-- /wp:paragraph -->"]
+      ],
+      "editor": "{post}",
+      "steps": [
+        { "evaluate": "( () => { const blocks = window.wp.data.select( 'core/block-editor' ).getBlocks(); window.wp.data.dispatch( 'core/block-editor' ).removeBlocks( [ blocks[ 0 ].clientId, blocks[ 1 ].clientId ], false ); const editPost = window.wp.data.dispatch( 'core/edit-post' ); if ( editPost && editPost.openGeneralSidebar ) { editPost.openGeneralSidebar( 'edit-post/document' ); } } )()" },
+        { "click": ".axle-block-restore-sidebar__removed >> role=button[name=/Show them/i]" },
+        { "waitFor": ".axle-block-restore-recent .axle-block-restore-card" },
+        { "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )" }
+      ],
+      "cleanup": [["post", "delete", "{post}", "--force"]]
     }
   ],
   "skip": {}

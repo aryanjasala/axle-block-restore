@@ -144,3 +144,10 @@ test( 'insertionIndex puts a missing block after its nearest neighbour that is s
 	assert.equal( m.insertionIndex( result.pairs, 0, now.length ), 2 );
 	assert.equal( m.insertionIndex( [ { status: 'missing', current: -1 } ], 0, 0 ), 0 );
 } );
+
+test( 'wordCount counts words, and long runs of unspaced scripts by pairs of characters', () => {
+	assert.equal( m.wordCount( '  Flour, water and salt.  ' ), 4 );
+	assert.equal( m.wordCount( '' ), 0 );
+	assert.equal( m.wordCount( '今日は良い天気ですね' ), 5 );
+	assert.equal( m.wordCount( 'Price 九百 yen' ), 3 );
+} );

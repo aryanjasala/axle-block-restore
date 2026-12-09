@@ -34,7 +34,8 @@ WordPress revisions are all or nothing. If someone deleted a paragraph last week
 ## Features
 
 - **Block menu > Restore from a revision…**: that block's versions in each revision, best match first
-- **Editor menu > Restore blocks from a revision** (in **Panels** from WordPress 7.2): every block marked *Same as now*, *Changed since* or *Not in the post now*
+- **Editor menu > Restore blocks from a revision** (in **Panels** from WordPress 7.2), also in the document sidebar's Summary panel: every block marked *Same as now*, *Changed since* or *Not in the post now*
+- **Removed since the last save**: the sidebar counts blocks with text you removed since the last save, the Removed blocks view lists them first, and a save that removes a whole section offers it back. No revisions needed
 - **Restore it here** puts a deleted block back where it was
 - **Show changes** highlights the words that differ from the current block
 - **Find text in old revisions** searches every revision and jumps to the block that had it

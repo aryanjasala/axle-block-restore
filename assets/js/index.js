@@ -1,7 +1,9 @@
 /**
  * Axle Block Restore: adds "Restore from a revision…" to each block's menu,
  * "Block history" to the same menu, "Restore blocks from a revision" to the
- * editor's main menu, and five commands to the command palette. Works in the post editor and the Site Editor.
+ * editor's main menu and the document sidebar, and five commands to the command palette.
+ * Works in the post editor and the Site Editor. In the post editor it also says when blocks
+ * with text were removed since the last save, and offers them back after a save that removed some.
  */
 ( function ( wp, restore ) {
 	'use strict';
@@ -10,13 +12,18 @@
 	const addressAtLoad = window.location.search;
 	const el = wp.element.createElement;
 	const { Fragment, useState, useCallback, useMemo, useEffect } = wp.element;
-	const { __ } = wp.i18n;
+	const { __, _n, sprintf } = wp.i18n;
 	const { registerPlugin } = wp.plugins;
 	const { BlockSettingsMenuControls } = wp.blockEditor;
-	const { MenuItem, Dashicon } = wp.components;
-	const { select, useSelect } = wp.data;
-	const { applyFilters } = wp.hooks;
+	const { MenuItem, Dashicon, Button } = wp.components;
+	const { select, useSelect, useDispatch } = wp.data;
+	const { applyFilters, doAction } = wp.hooks;
 	const PluginMoreMenuItem = ( wp.editor && wp.editor.PluginMoreMenuItem ) || ( wp.editPost && wp.editPost.PluginMoreMenuItem );
+	// The Summary panel of the document sidebar. In wp.editor from WordPress 6.6, in wp.editPost before.
+	const PluginPostStatusInfo = ( wp.editor && wp.editor.PluginPostStatusInfo ) || ( wp.editPost && wp.editPost.PluginPostStatusInfo );
+	const REMOVED_NOTICE = 'axle-block-restore-removed-on-save';
+	// The save the notice was last worked out for. The component can mount again while the editor settles, and must not show it twice.
+	let noticedSave = 0;
 	// The command palette arrived in WordPress 6.3. Without it only the menu entries exist.
 	const commands = wp.commands && wp.commands.useCommandLoader ? wp.commands : null;
 
@@ -220,10 +227,132 @@
 		}, [] );
 	}
 
+	/**
+	 * Whether the editor watches for blocks with text removed since the last save. Read once per editor.
+	 *
+	 * @return {boolean} True in the post editor, unless a filter says no.
+	 */
+	function sinceSaveEnabled() {
+		const config = restore.config || {};
+
+		/**
+		 * Filters whether the post editor watches for blocks with text removed since the last save: the line in the
+		 * document sidebar, the notice after a save that removed some, and the list at the top of Removed blocks.
+		 *
+		 * @param {boolean} enabled Default true.
+		 */
+		return !! config.sinceSave && !! applyFilters( 'axleBlockRestore.sinceSaveEnabled', true );
+	}
+
+	/**
+	 * After a save that removed a section's worth of blocks with text, a notice offers to show them.
+	 *
+	 * @param {Object}   since   Result of useSinceSave().
+	 * @param {Function} setOpen Opens the restore window.
+	 */
+	function useRemovedOnSave( since, setOpen ) {
+		const { createWarningNotice, removeNotice } = useDispatch( 'core/notices' );
+
+		useEffect( () => {
+			if ( ! since.saveCount || since.saveCount === noticedSave ) {
+				return;
+			}
+			noticedSave = since.saveCount;
+			// A notice is about one save. The next save takes it away, and puts up its own when it removed blocks too.
+			removeNotice( REMOVED_NOTICE );
+			const last = since.lastSave;
+			if ( ! last || ! last.notice ) {
+				return;
+			}
+			const count = last.removed.length;
+
+			/**
+			 * Filters the notice shown after a save that removed blocks with text.
+			 *
+			 * @param {string}   message Default "Your last save removed 3 blocks with text. Put them back?".
+			 * @param {Object[]} entries The removed blocks.
+			 */
+			const message = applyFilters(
+				'axleBlockRestore.removedOnSaveMessage',
+				sprintf(
+					/* translators: %d: number of blocks with text that the save removed. */
+					_n( 'Your last save removed %d block with text. Put it back?', 'Your last save removed %d blocks with text. Put them back?', count, 'axle-block-restore' ),
+					count
+				),
+				last.removed
+			);
+			createWarningNotice( message, {
+				id: REMOVED_NOTICE,
+				isDismissible: true,
+				actions: [
+					{
+						label: __( 'Show removed blocks', 'axle-block-restore' ),
+						onClick: () => {
+							removeNotice( REMOVED_NOTICE );
+							setOpen( { clientId: null, view: 'removed' } );
+						},
+					},
+				],
+			} );
+
+			/**
+			 * Fires after a save removed blocks with text and the editor offered them back.
+			 *
+			 * @param {Object}   details         What was removed.
+			 * @param {Object[]} details.entries The removed blocks: name, title, text, path in the save before, and block.
+			 * @param {number}   details.postId  The post.
+			 */
+			doAction( 'axleBlockRestore.removedOnSave', { entries: last.removed, postId: select( 'core/editor' ).getCurrentPostId() } );
+		}, [ since.saveCount ] ); // eslint-disable-line react-hooks/exhaustive-deps
+	}
+
+	/**
+	 * The plugin's line in the Summary panel of the document sidebar: blocks removed since the last save, and a way into the window.
+	 *
+	 * @param {Object} props Blocks removed since the last save, and the open callback.
+	 * @return {Element} Content.
+	 */
+	function SidebarEntry( { removed, onOpen } ) {
+		const count = removed.length;
+
+		return el(
+			'div',
+			{ className: 'axle-block-restore-sidebar' },
+			count > 0 &&
+				el(
+					'p',
+					{ className: 'axle-block-restore-sidebar__removed' },
+					sprintf(
+						/* translators: %d: number of blocks with text removed since the post was last saved. */
+						_n( 'You removed %d block with text since the last save.', 'You removed %d blocks with text since the last save.', count, 'axle-block-restore' ),
+						count
+					),
+					' ',
+					el( Button, { variant: 'link', onClick: () => onOpen( { clientId: null, view: 'removed' } ) }, _n( 'Show it', 'Show them', count, 'axle-block-restore' ) )
+				),
+			el( Button, { variant: 'tertiary', icon: 'backup', className: 'axle-block-restore-sidebar__open', onClick: () => onOpen( { clientId: null } ) }, __( 'Restore blocks from a revision', 'axle-block-restore' ) )
+		);
+	}
+
 	function BlockRestore() {
 		const [ open, setOpen ] = useState( () => restore.pendingOpen || null );
 		useDeepLink( setOpen );
 		const here = useSelect( ( reader ) => restore.isSupported( restore.resolveEntity( reader, null ) ), [] );
+		const watching = useMemo( sinceSaveEnabled, [] );
+		useEffect( () => {
+			if ( watching ) {
+				restore.sinceSave.start();
+			}
+		}, [ watching ] );
+		const since = restore.useSinceSave();
+		useRemovedOnSave( since, setOpen );
+
+		/**
+		 * Filters whether the document sidebar's Summary panel has the plugin's line: blocks removed since the last save, and "Restore blocks from a revision".
+		 *
+		 * @param {boolean} show Default true.
+		 */
+		const sidebar = here && PluginPostStatusInfo && !! applyFilters( 'axleBlockRestore.sidebarEntry', true );
 
 		// One hook for the palette's lifetime: a new one on every render would register again each time.
 		const hook = useCallback( commandsHook( setOpen ), [] ); // eslint-disable-line react-hooks/exhaustive-deps
@@ -235,6 +364,7 @@
 		return el(
 			Fragment,
 			null,
+			sidebar && el( PluginPostStatusInfo, { className: 'axle-block-restore-sidebar-row' }, el( SidebarEntry, { removed: watching ? since.removed : [], onOpen: setOpen } ) ),
 			here &&
 				PluginMoreMenuItem &&
 				el(
