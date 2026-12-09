@@ -23,6 +23,9 @@ async function createPost( rest, title ) {
 	return created.body.id;
 }
 
+// The editor's own notices: .components-notice up to WordPress 7.1, .notices-inline-notices__notice from 7.2.
+const NOTICE = '.components-notice, .notices-inline-notices__notice';
+
 const blocksNow = ( page ) =>
 	page.evaluate( () =>
 		window.wp.data
@@ -31,9 +34,23 @@ const blocksNow = ( page ) =>
 			.map( ( block ) => ( block.innerBlocks.length ? block.innerBlocks.map( ( inner ) => String( inner.attributes.content ) ).join( '|' ) : String( block.attributes.content ) ) )
 	);
 
-async function openPostModal( page ) {
+/**
+ * Chooses "Restore blocks from a revision" in the editor's Options menu (⋮ at the top right).
+ * WordPress 7.2 lists the items of plugins in a "Panels" submenu; older versions list them in the menu itself.
+ */
+async function chooseFromEditorMenu( page ) {
 	await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ).click();
-	await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
+	const item = page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } );
+	const panels = page.getByRole( 'menuitem', { name: 'Panels', exact: true } );
+	await expect( item.or( panels ).first() ).toBeVisible();
+	if ( ! ( await item.isVisible() ) ) {
+		await panels.click();
+	}
+	await item.click();
+}
+
+async function openPostModal( page ) {
+	await chooseFromEditorMenu( page );
 	const modal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } );
 	await expect( modal.locator( '.axle-block-restore-revision' ).first() ).toBeVisible();
 	return modal;
@@ -48,4 +65,4 @@ async function openBlockModal( page, clientId ) {
 	return modal;
 }
 
-module.exports = { p, heading, group, VERSIONS, createPost, blocksNow, openPostModal, openBlockModal };
+module.exports = { p, heading, group, VERSIONS, NOTICE, createPost, blocksNow, chooseFromEditorMenu, openPostModal, openBlockModal };

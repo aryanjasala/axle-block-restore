@@ -1,5 +1,5 @@
 const { test, expect, openEditor, logInAs, wp } = require( './utils' );
-const { p, createPost, blocksNow, openPostModal } = require( './helpers' );
+const { p, createPost, blocksNow, chooseFromEditorMenu, openPostModal } = require( './helpers' );
 
 test.describe( 'Axle Block Restore: copy a block from another post', () => {
 	test( 'searches posts, picks a version and inserts a block below the selected one or at the end', async ( { page, rest } ) => {
@@ -88,9 +88,7 @@ test.describe( 'Axle Block Restore: copy a block from another post', () => {
 			expect( ( await call( `/wp/v2/posts/${ secret.body.id }?context=edit` ) ).status ).toBe( 403 );
 
 			// The window lists the same two posts only.
-			const modalReady = page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } );
-			await modalReady.click();
-			await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
+			await chooseFromEditorMenu( page );
 			const modal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } );
 			await modal.getByRole( 'tab', { name: 'Another post' } ).click();
 			await expect( modal.locator( '.axle-block-restore-result' ) ).toHaveCount( 1 );
