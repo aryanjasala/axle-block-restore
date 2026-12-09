@@ -79,7 +79,7 @@ Every restore is a normal edit: press Ctrl+Z (⌘Z on a Mac) to undo it, and not
 * Each revision shows who saved it and how many blocks differ from now. Autosaves are labelled, and the window opens on the newest revision that actually differs.
 * Works with any block, including blocks from other plugins, and with every post type that has revisions.
 * Revisions are loaded without rendering them on the server, so posts with many revisions open quickly.
-* For developers and agents: WP-CLI commands (`wp axle-block-restore`), abilities that list revisions, find text, read the history of a block and restore a block, and a Site Health test that warns when a post type keeps no revisions.
+* For developers and agents: WP-CLI commands (`wp axle-block-restore`) that find and restore blocks, read-only abilities that list revisions, find text and read the history of a block, and a Site Health test that warns when a post type keeps no revisions.
 
 No settings and nothing stored in the database.
 

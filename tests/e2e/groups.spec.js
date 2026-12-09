@@ -22,7 +22,7 @@ test.describe( 'Axle Block Restore: groups and inner blocks', () => {
 
 		// The list shows what differs inside the group, as counts.
 		const modal = await openPostModal( page );
-		const changed = modal.locator( '.abr-card', { has: page.locator( '.abr-badge--changed' ) } );
+		const changed = modal.locator( '.axle-block-restore-card', { has: page.locator( '.axle-block-restore-badge--changed' ) } );
 		await expect( changed ).toContainText( 'Holds 3 inner blocks' );
 		const summary = changed.getByRole( 'button', { name: 'Inside: 1 added, 1 removed, 1 changed' } );
 		await expect( summary ).toBeVisible();
@@ -37,7 +37,7 @@ test.describe( 'Axle Block Restore: groups and inner blocks', () => {
 
 		// The whole group, with everything in it, in one step and one undo.
 		const again = await openPostModal( page );
-		await again.locator( '.abr-card', { has: page.locator( '.abr-badge--changed' ) } ).getByRole( 'button', { name: 'Replace current version' } ).click();
+		await again.locator( '.axle-block-restore-card', { has: page.locator( '.axle-block-restore-badge--changed' ) } ).getByRole( 'button', { name: 'Replace current version' } ).click();
 		expect( await inner() ).toEqual( [ 'core/group:Alpha line.|Bravo old.|Charlie line.' ] );
 		await page.evaluate( () => window.wp.data.dispatch( 'core/editor' ).undo() );
 		expect( await inner() ).toEqual( [ 'core/group:Alpha line.|Bravo new.|Ingredients' ] );
@@ -51,7 +51,7 @@ test.describe( 'Axle Block Restore: groups and inner blocks', () => {
 		await openEditor( page, created.body.id );
 
 		const modal = await openPostModal( page );
-		const missing = modal.locator( '.abr-card', { has: page.locator( '.abr-badge--missing' ) } );
+		const missing = modal.locator( '.axle-block-restore-card', { has: page.locator( '.axle-block-restore-badge--missing' ) } );
 		await expect( missing ).toContainText( 'Holds 1 inner block' );
 		await missing.getByRole( 'button', { name: 'Restore it here' } ).click();
 		expect( await page.evaluate( () => window.wp.data.select( 'core/block-editor' ).getBlocks().map( ( block ) => block.name + ':' + block.innerBlocks.length ) ) ).toEqual( [ 'core/paragraph:0', 'core/group:1' ] );

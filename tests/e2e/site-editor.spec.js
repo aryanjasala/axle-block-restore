@@ -52,7 +52,7 @@ async function selectAndOpenMenu( page, clientId ) {
 	await page.getByRole( 'toolbar', { name: 'Block tools' } ).getByRole( 'button', { name: 'Options' } ).click();
 	await page.getByRole( 'menuitem', { name: 'Restore from a revision…' } ).click();
 	const modal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } );
-	await expect( modal.locator( '.abr-revision' ).first() ).toBeVisible();
+	await expect( modal.locator( '.axle-block-restore-revision' ).first() ).toBeVisible();
 	return modal;
 }
 
@@ -72,10 +72,10 @@ test.describe( 'Axle Block Restore in the Site Editor', () => {
 		// The first save only creates the template part in the database, so three saves leave two revisions.
 		await expect( modal.getByRole( 'option' ) ).toHaveCount( 2 );
 
-		const best = modal.locator( '.abr-card' ).first();
+		const best = modal.locator( '.axle-block-restore-card' ).first();
 		await expect( best ).toContainText( 'Header note: open from ten.' );
 		await best.getByRole( 'button', { name: 'Show changes' } ).click();
-		await expect( best.locator( '.abr-diff del' ) ).toHaveText( 'eleven.' );
+		await expect( best.locator( '.axle-block-restore-diff del' ) ).toHaveText( 'eleven.' );
 		await best.getByRole( 'button', { name: 'Replace current block' } ).click();
 		expect( await textsOf( page ) ).toEqual( [ 'Header note: open from ten.' ] );
 
@@ -91,9 +91,9 @@ test.describe( 'Axle Block Restore in the Site Editor', () => {
 		await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ).click();
 		await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
 		const modal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } );
-		await expect( modal.locator( '.abr-revision' ).first() ).toBeVisible();
+		await expect( modal.locator( '.axle-block-restore-revision' ).first() ).toBeVisible();
 
-		const missing = modal.locator( '.abr-card', { has: page.locator( '.abr-badge--missing' ) } );
+		const missing = modal.locator( '.axle-block-restore-card', { has: page.locator( '.axle-block-restore-badge--missing' ) } );
 		await expect( missing ).toContainText( 'Header line two.' );
 		await missing.getByRole( 'button', { name: 'Restore it here' } ).click();
 		expect( await textsOf( page ) ).toEqual( [ 'Header note: open from eleven.', 'Header line two.' ] );
@@ -106,7 +106,7 @@ test.describe( 'Axle Block Restore in the Site Editor', () => {
 		await runCommand( page, 'Show removed blocks' );
 		const modal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } );
 		await expect( modal.getByRole( 'tab', { name: 'Removed blocks', selected: true } ) ).toBeVisible();
-		const card = modal.locator( '.abr-card', { hasText: 'Header line two.' } );
+		const card = modal.locator( '.axle-block-restore-card', { hasText: 'Header line two.' } );
 		await expect( card ).toHaveCount( 1 );
 		await card.getByRole( 'button', { name: 'Put it back where it was' } ).click();
 		await expect( modal ).toHaveCount( 0 );
@@ -134,9 +134,9 @@ test.describe( 'Axle Block Restore in the Site Editor', () => {
 		await page.evaluate( ( id ) => window.wp.data.dispatch( 'core/block-editor' ).selectBlock( id ), clientId );
 		await runCommand( page, 'Restore selected block from a revision' );
 		const modal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } );
-		await expect( modal.locator( '.abr-revision' ).first() ).toBeVisible();
+		await expect( modal.locator( '.axle-block-restore-revision' ).first() ).toBeVisible();
 		await expect( modal.getByRole( 'option' ) ).toHaveCount( 2 );
-		await modal.locator( '.abr-card' ).first().getByRole( 'button', { name: 'Replace current block' } ).click();
+		await modal.locator( '.axle-block-restore-card' ).first().getByRole( 'button', { name: 'Replace current block' } ).click();
 
 		// The change is in the template part, not in the template.
 		await expect
@@ -164,7 +164,7 @@ test.describe( 'Axle Block Restore in the Site Editor', () => {
 
 		const clientId = await page.evaluate( () => window.wp.data.select( 'core/block-editor' ).getBlocks().find( ( block ) => 'core/paragraph' === block.name ).clientId );
 		const modal = await selectAndOpenMenu( page, clientId );
-		const best = modal.locator( '.abr-card' ).first();
+		const best = modal.locator( '.axle-block-restore-card' ).first();
 		await expect( best ).toContainText( 'Template says two.' );
 		await best.getByRole( 'button', { name: 'Replace current block' } ).click();
 		expect( ( await textsOf( page ) ).filter( ( text ) => text && 'undefined' !== text ) ).toEqual( [ 'Template says two.' ] );
@@ -185,7 +185,7 @@ test.describe( 'Axle Block Restore in the Site Editor', () => {
 
 		const clientId = await page.evaluate( () => window.wp.data.select( 'core/block-editor' ).getBlocks()[ 0 ].clientId );
 		const modal = await selectAndOpenMenu( page, clientId );
-		await modal.locator( '.abr-card' ).first().getByRole( 'button', { name: 'Replace current block' } ).click();
+		await modal.locator( '.axle-block-restore-card' ).first().getByRole( 'button', { name: 'Replace current block' } ).click();
 		expect( ( await textsOf( page ) )[ 0 ] ).toBe( 'Header note: open from ten.' );
 		wp( 'post', 'delete', String( created.body.id ), '--force' );
 	} );

@@ -35,14 +35,13 @@ final class Plugin {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
 
-			$abilities = new Abilities();
-			$services  = array( new Assets(), new RevisionAuthor(), new RevisionContent(), new PostSearch(), new Autosaves(), new DeepLink(), $abilities, new Revisions() );
+			$services = array( new Assets(), new RevisionAuthor(), new RevisionContent(), new PostSearch(), new Autosaves(), new DeepLink(), new Abilities(), new Revisions() );
 			foreach ( $services as $service ) {
 				$service->register();
 			}
 
 			if ( defined( 'WP_CLI' ) && WP_CLI ) {
-				\WP_CLI::add_command( 'axle-block-restore', new Command( $abilities ) );
+				\WP_CLI::add_command( 'axle-block-restore', new Command( new BlockRevisions() ) );
 			}
 		}
 	}

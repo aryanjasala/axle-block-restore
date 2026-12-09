@@ -10,7 +10,7 @@ test.describe( 'Axle Block Restore: copy a block from another post', () => {
 		await openEditor( page, targetId );
 		await page.evaluate( () => {
 			window.robRestored = [];
-			window.wp.hooks.addAction( 'axleBlockRestore.restored', 'abr-e2e', ( details ) => window.robRestored.push( { mode: details.mode, revisionId: details.revisionId, sourcePostId: details.sourcePostId } ) );
+			window.wp.hooks.addAction( 'axleBlockRestore.restored', 'axle-block-restore-e2e', ( details ) => window.robRestored.push( { mode: details.mode, revisionId: details.revisionId, sourcePostId: details.sourcePostId } ) );
 		} );
 		const heading = await page.evaluate( () => window.wp.data.select( 'core/block-editor' ).getBlocks()[ 1 ].clientId );
 		await page.evaluate( ( id ) => window.wp.data.dispatch( 'core/block-editor' ).selectBlock( id ), heading );
@@ -20,7 +20,7 @@ test.describe( 'Axle Block Restore: copy a block from another post', () => {
 
 		// The search lists posts by title, and the post being edited is not offered.
 		await modal.getByRole( 'searchbox', { name: 'Search posts and pages' } ).fill( 'ABR' );
-		const results = modal.locator( '.abr-result' );
+		const results = modal.locator( '.axle-block-restore-result' );
 		await expect( results.filter( { hasText: 'ABR source recipe' } ) ).toHaveCount( 1 );
 		await expect( results.filter( { hasText: 'ABR target page' } ) ).toHaveCount( 0 );
 		await results.filter( { hasText: 'ABR source recipe' } ).getByRole( 'button', { name: 'Choose this post' } ).click();
@@ -28,12 +28,12 @@ test.describe( 'Axle Block Restore: copy a block from another post', () => {
 		// Current version first.
 		const version = modal.getByLabel( 'Version to copy from' );
 		await expect( version ).toContainText( 'Current version, saved' );
-		await expect( modal.locator( '.abr-card' ) ).toHaveCount( 1 );
+		await expect( modal.locator( '.axle-block-restore-card' ) ).toHaveCount( 1 );
 		await modal.getByRole( 'searchbox', { name: 'Filter blocks by text' } ).fill( 'nothing like this' );
 		await expect( modal.getByText( 'No block in this version matches that text.' ) ).toBeVisible();
 		await modal.getByRole( 'searchbox', { name: 'Filter blocks by text' } ).fill( '' );
 
-		await modal.locator( '.abr-card', { hasText: 'Source alpha line.' } ).getByRole( 'button', { name: 'Insert below the selected block' } ).click();
+		await modal.locator( '.axle-block-restore-card', { hasText: 'Source alpha line.' } ).getByRole( 'button', { name: 'Insert below the selected block' } ).click();
 		await expect( modal ).toHaveCount( 0 );
 		await expect( page.locator( '.components-snackbar' ) ).toContainText( 'Block restored.' );
 		let now = await blocksNow( page );
@@ -46,10 +46,10 @@ test.describe( 'Axle Block Restore: copy a block from another post', () => {
 		await page.evaluate( () => window.wp.data.dispatch( 'core/block-editor' ).clearSelectedBlock() );
 		const second = await openPostModal( page );
 		await second.getByRole( 'tab', { name: 'Another post' } ).click();
-		await second.locator( '.abr-result', { hasText: 'ABR source recipe' } ).getByRole( 'button', { name: 'Choose this post' } ).click();
+		await second.locator( '.axle-block-restore-result', { hasText: 'ABR source recipe' } ).getByRole( 'button', { name: 'Choose this post' } ).click();
 		await expect( second.getByRole( 'button', { name: 'Insert below the selected block' } ) ).toHaveCount( 0 );
 		await second.getByLabel( 'Version to copy from' ).selectOption( { index: 2 } );
-		await second.locator( '.abr-card', { hasText: 'Source old beta line.' } ).getByRole( 'button', { name: 'Insert at the end' } ).click();
+		await second.locator( '.axle-block-restore-card', { hasText: 'Source old beta line.' } ).getByRole( 'button', { name: 'Insert at the end' } ).click();
 		await expect( second ).toHaveCount( 0 );
 		now = await blocksNow( page );
 		expect( now.pop() ).toBe( 'Source old beta line.' );
@@ -93,8 +93,8 @@ test.describe( 'Axle Block Restore: copy a block from another post', () => {
 			await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
 			const modal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } );
 			await modal.getByRole( 'tab', { name: 'Another post' } ).click();
-			await expect( modal.locator( '.abr-result' ) ).toHaveCount( 1 );
-			await expect( modal.locator( '.abr-result' ) ).toContainText( 'ABR mine two' );
+			await expect( modal.locator( '.axle-block-restore-result' ) ).toHaveCount( 1 );
+			await expect( modal.locator( '.axle-block-restore-result' ) ).toContainText( 'ABR mine two' );
 			await modal.getByRole( 'searchbox', { name: 'Search posts and pages' } ).fill( 'secret' );
 			await expect( modal.getByText( 'None of the posts you can edit match that search.' ) ).toBeVisible();
 		} finally {
@@ -106,7 +106,7 @@ test.describe( 'Axle Block Restore: copy a block from another post', () => {
 	test( 'a JavaScript filter hides the view', async ( { page, rest } ) => {
 		const postId = await createPost( rest, 'ABR copy off' );
 		await openEditor( page, postId );
-		await page.evaluate( () => window.wp.hooks.addFilter( 'axleBlockRestore.copyPostTypes', 'abr-e2e', () => [] ) );
+		await page.evaluate( () => window.wp.hooks.addFilter( 'axleBlockRestore.copyPostTypes', 'axle-block-restore-e2e', () => [] ) );
 		const modal = await openPostModal( page );
 		await expect( modal.getByRole( 'tab', { name: 'Removed blocks' } ) ).toBeVisible();
 		await expect( modal.getByRole( 'tab', { name: 'Another post' } ) ).toHaveCount( 0 );

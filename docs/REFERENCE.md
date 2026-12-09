@@ -21,7 +21,8 @@ There is no build step. The scripts use the `wp.*` globals WordPress already loa
 | `assets/js/components.js` | The restore window, built on `wp.components` and `wp.blockEditor`, and the lookup of which entity a block belongs to |
 | `assets/js/index.js` | The menu entries (`BlockSettingsMenuControls` for **Restore from a revision…** and **Block history**, `PluginMoreMenuItem`) and the command palette entries |
 | `src/DeepLink.php` | Renames `revision` to `axle-revision` on history links, so core's own revisions view does not open |
-| `src/Autosaves.php` | Who may see other people's autosaves, and the list route. One place decides, so the editor, the abilities and WP-CLI agree |
+| `src/Autosaves.php` | Who may see other people's autosaves, and the list route. One place decides, so the editor and WP-CLI agree. The abilities leave other people's autosaves out |
+| `src/BlockRevisions.php` | Finds blocks in revisions, reads the history of one block, and puts one back. WP-CLI uses all of it; the abilities only read |
 | `src/Timeline.php` | The same block history in PHP, for the `block-history` ability and the `history` command. No database access, so it is unit tested without WordPress |
 
 The window uses core components only (`Modal`, `Card`, `PanelBody`, `Button`, `Notice`, `Spinner`, `Badge`). `assets/editor.css` holds layout and nothing else.
@@ -178,10 +179,11 @@ WordPress keeps one autosave per person per post, and only that person is told a
 
 An autosave is replaced the next time its author edits, so the window says so, and shows its age. It is not history, so **Block history** and **Removed blocks** leave it out. Your own autosave stays among the saved revisions, tagged **Autosave**.
 
-Who sees it: a person who may edit this post and other people's posts of its type (`edit_post` for the post, and the post type's `edit_others_posts`, changed with `axle_block_restore_autosaves_capability`). Everyone else gets no name, no text and no count from this plugin's window, route, abilities and WP-CLI (core's own revision routes are left as core has them):
+Who sees it: a person who may edit this post and other people's posts of its type (`edit_post` for the post, and the post type's `edit_others_posts`, changed with `axle_block_restore_autosaves_capability`). Everyone else gets no name, no text and no count from this plugin's window, route and WP-CLI (core's own revision routes are left as core has them):
 
 - The list route answers 403 with the answer it gives for a post that does not exist.
-- The abilities and WP-CLI list and restore from other people's autosaves only for people who may see them. WP-CLI runs as the shell, which sees them all.
+- WP-CLI lists and restores from other people's autosaves only for people who may see them. WP-CLI runs as the shell, which sees them all.
+- The abilities never list or read other people's autosaves, whoever asks. They read saved revisions and the person's own autosave.
 
 ## Insert below as a copy
 
@@ -193,7 +195,9 @@ After a restore the editor shows a notice with **Undo**, which is the editor's o
 
 ## WP-CLI
 
-The commands do what the abilities do, run as the shell user, and take paths as numbers separated by commas (`2` is the third top-level block, `2,0` the first block inside it). Lists take `--format=table|json|csv|yaml|count`.
+The commands run as the shell user and take paths as numbers separated by commas (`2` is the third top-level block, `2,0` the first block inside it). Lists take `--format=table|json|csv|yaml|count`. Besides the editor, `restore` is the only way the plugin puts a block back: no ability changes a post.
+
+Restoring only the content or only the styling is an editor feature: the saved markup of a block (its classes and inline styles) only comes from the block's own `save()` function, which runs in JavaScript.
 
 | Command | Does |
 | --- | --- |
@@ -249,6 +253,8 @@ PHP:
 | `axle_block_restore_autosaves` | filter | `( array $items, int $post_id )`. The list the editor shows, after the capability check. Each item has `id`, `author_id`, `author`, `date_gmt` and `content` |
 | `axle_block_restore_autosaves_listed` | action | `( int $post_id, array $items )`. Autosaves of other people were listed for the current person |
 | `axle_block_restore_history_read` | action | `( int $post_id, int[] $path, array $history )`. The history of a block was read through the ability or WP-CLI |
+| `axle_block_restore_max_revisions` | filter | `( int $max )`. Most revisions the find abilities and commands look through. Default 50 |
+| `axle_block_restore_restored` | action | `( int $post_id, array $block, int $revision_id, string $mode )`. A block was saved back with `wp axle-block-restore restore` |
 
 JavaScript, through `wp.hooks`:
 
@@ -299,29 +305,22 @@ Load that script with `wp-hooks` as a dependency, on `enqueue_block_editor_asset
 
 ## Abilities
 
-On WordPress 6.9 and later, Axle Block Restore registers [abilities](https://developer.wordpress.org/apis/abilities/), which AI agents find and run through the [MCP adapter](https://github.com/WordPress/mcp-adapter) and anything else through the REST API under `/wp-abilities/v1/`. Each one is marked public, which the MCP adapter needs before it lists an ability.
+On WordPress 6.9 and later, Axle Block Restore registers read-only [abilities](https://developer.wordpress.org/apis/abilities/), which AI agents find and run through the [MCP adapter](https://github.com/WordPress/mcp-adapter) and anything else through the REST API under `/wp-abilities/v1/`. Each one is marked public, which the MCP adapter needs before it lists an ability, and `readonly`. None of them changes a post: a block is put back in the editor, or with `wp axle-block-restore restore`.
 
-The Site Editor's own types (templates, template parts, synced patterns) follow `axle_block_restore_site_editor_post_types` here too: taking `wp_block` out of that list stops the abilities writing to patterns, not only the Site Editor from offering them.
+The Site Editor's own types (templates, template parts, synced patterns) follow `axle_block_restore_site_editor_post_types` here too: taking `wp_block` out of that list stops the abilities reading patterns, not only the Site Editor from offering them.
 
-Abilities work with post IDs, so they reach templates, template parts and patterns by the ID of their post. Restoring only the content or only the styling is an editor feature: the saved markup of a block (its classes and inline styles) only comes from the block's own `save()` function, which runs in JavaScript.
+Abilities work with post IDs, so they reach templates, template parts and patterns by the ID of their post.
 
-In the editor the plugin guesses which old block matches which current one. An agent does not need the guess: it finds text that was deleted or changed, then names the exact block to bring back. A path counts blocks from 0, one number per level: `[2]` is the third top-level block, `[2, 0]` the first block inside it.
+In the editor the plugin guesses which old block matches which current one. An agent does not need the guess: it finds text that was deleted or changed, with the revision and the path of the exact block. A path counts blocks from 0, one number per level: `[2]` is the third top-level block, `[2, 0]` the first block inside it.
 
 | Ability | Does |
 | --- | --- |
 | `axle-block-restore/list-revisions` | Read-only. Revisions of `post_id`, newest first, with who saved each |
-| `axle-block-restore/list-autosaves` | Read-only. Autosaves other people left on `post_id`, newest first, with who and when. Needs permission to edit other people's posts. Pass an `id` to `restore-block` as `revision_id` |
 | `axle-block-restore/block-history` | Read-only. Every version the block at `path` (in the post as it is now) had in the newest `revisions` revisions (default 100, up to 200), newest first: type (`first`, `added`, `edited`, `removed`, `readded`), `revision_id`, `date`, `author`, `autosave`, the text and the text before, whether the text changed, the settings that changed, and how many saves kept that version. An entry with `current` true is what the post has now when it is newer than the newest revision |
-| `axle-block-restore/find-deleted` | Read-only. Blocks whose text is in an old revision but not in the post, with the `revision_id` and `path` to restore them |
+| `axle-block-restore/find-deleted` | Read-only. Blocks whose text is in an old revision but not in the post, each with its `revision_id` and `path`, which `wp axle-block-restore restore` takes |
 | `axle-block-restore/find-text` | Read-only. Blocks in old revisions containing `text`, and whether each is still in the post |
-| `axle-block-restore/restore-block` | Puts the block at `path` in `revision_id` back: `mode` `insert` at a top-level `position` (default: where it was), or `replace` the block at `target_path` (default: the same path). Saves the post, which makes a new revision, so it can be undone. Refuses while someone else has the post open in the editor, unless `force` is true |
 
-All five need `edit_post` on that post, in a post type that has Axle Block Restore, and the capability the editor asks for (`axle_block_restore_capability`), so narrowing that filter narrows the abilities too. A revision is only read through its parent post. The find abilities look through 20 revisions by default, 50 at most (`axle_block_restore_max_revisions`).
-
-| Hook | Type | Use |
-| --- | --- | --- |
-| `axle_block_restore_restored` | action | `( int $post_id, array $block, int $revision_id, string $mode )`. A block was saved back through `restore-block` |
-| `axle_block_restore_max_revisions` | filter | `( int $max )`. Most revisions the find abilities look through. Default 50 |
+All four need `edit_post` on that post, in a post type that has Axle Block Restore, and the capability the editor asks for (`axle_block_restore_capability`), so narrowing that filter narrows the abilities too. A revision is only read through its parent post, and other people's autosaves are never read. The find abilities look through 20 revisions by default, 50 at most (`axle_block_restore_max_revisions`).
 
 ## REST
 

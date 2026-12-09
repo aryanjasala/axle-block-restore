@@ -133,7 +133,7 @@
 	function Tone( { tone, state, children } ) {
 		return el(
 			'span',
-			{ className: 'components-badge is-' + INTENTS[ tone ] + ' abr-badge abr-badge--' + state },
+			{ className: 'components-badge is-' + INTENTS[ tone ] + ' axle-block-restore-badge axle-block-restore-badge--' + state },
 			el( 'span', { className: 'components-badge__flex-wrapper' }, el( 'span', { className: 'components-badge__content' }, children ) )
 		);
 	}
@@ -537,7 +537,7 @@
 	function DiffView( { before, after, label } ) {
 		return el(
 			'p',
-			{ className: 'abr-diff', 'aria-label': label || __( 'Changes this restore would make', 'axle-block-restore' ) },
+			{ className: 'axle-block-restore-diff', 'aria-label': label || __( 'Changes this restore would make', 'axle-block-restore' ) },
 			matching.wordDiff( before, after ).map( ( part, index ) => {
 				if ( 'same' === part.type ) {
 					return part.text;
@@ -574,7 +574,7 @@
 
 		return el(
 			'ul',
-			{ className: 'abr-settings', 'aria-label': __( 'Settings that would change', 'axle-block-restore' ) },
+			{ className: 'axle-block-restore-settings', 'aria-label': __( 'Settings that would change', 'axle-block-restore' ) },
 			changes.map( ( change ) =>
 				el(
 					'li',
@@ -612,7 +612,7 @@
 		return el(
 			PanelBody,
 			{
-				className: 'abr-inner',
+				className: 'axle-block-restore-inner',
 				initialOpen: false,
 				title: sprintf(
 					/* translators: 1: blocks inside that would be added, 2: removed, 3: changed. */
@@ -624,26 +624,26 @@
 			},
 			el(
 				'ul',
-				{ className: 'abr-inner__list', 'aria-label': __( 'Differences inside this block', 'axle-block-restore' ) },
+				{ className: 'axle-block-restore-inner__list', 'aria-label': __( 'Differences inside this block', 'axle-block-restore' ) },
 				entries.map( ( entry, index ) => {
 					const shown = describe( 'removed' === entry.type ? entry.curBlock : entry.oldBlock );
 					const before = 'changed' === entry.type ? describe( entry.curBlock ).text : null;
 
 					return el(
 						'li',
-						{ key: index, className: 'abr-inner__item' },
+						{ key: index, className: 'axle-block-restore-inner__item' },
 						el(
 							'div',
-							{ className: 'abr-card__head' },
+							{ className: 'axle-block-restore-card__head' },
 							el( 'strong', null, shown.title ),
 							el( Tone, { tone: STATE_TONES[ entry.type ], state: 'inner-' + entry.type }, labels[ entry.type ] )
 						),
-						shown.text && el( 'p', { className: 'abr-card__excerpt' }, matching.excerpt( shown.text, '', 160 ) ),
+						shown.text && el( 'p', { className: 'axle-block-restore-card__excerpt' }, matching.excerpt( shown.text, '', 160 ) ),
 						null !== before && before !== shown.text && el( DiffView, { before, after: shown.text } ),
 						'removed' !== entry.type &&
 							el(
 								'div',
-								{ className: 'abr-card__actions' },
+								{ className: 'axle-block-restore-card__actions' },
 								el(
 									Button,
 									{ variant: 'secondary', size: 'small', onClick: () => onRestore( entry ) },
@@ -694,14 +694,14 @@
 
 		return el(
 			Card,
-			{ className: 'abr-card' + ( focused ? ' is-focused' : '' ), size: 'small', ref },
+			{ className: 'axle-block-restore-card' + ( focused ? ' is-focused' : '' ), size: 'small', ref },
 			el(
 				CardHeader,
 				null,
 				el( 'strong', null, item.title ),
 				el(
 					'span',
-					{ className: 'abr-card__badges' },
+					{ className: 'axle-block-restore-card__badges' },
 					focused && el( Tone, { tone: 'info', state: 'found' }, __( 'Found by your search', 'axle-block-restore' ) ),
 					status && el( Tone, { tone: STATE_TONES[ status.type ], state: status.type }, status.label )
 				)
@@ -710,13 +710,13 @@
 				CardBody,
 				null,
 				item.text
-					? el( 'p', { className: 'abr-card__excerpt' }, el( Highlight, { text: matching.excerpt( item.text, query, 240 ), query } ) )
-					: el( 'p', { className: 'abr-card__excerpt is-empty' }, __( 'No text in this block.', 'axle-block-restore' ) ),
+					? el( 'p', { className: 'axle-block-restore-card__excerpt' }, el( Highlight, { text: matching.excerpt( item.text, query, 240 ), query } ) )
+					: el( 'p', { className: 'axle-block-restore-card__excerpt is-empty' }, __( 'No text in this block.', 'axle-block-restore' ) ),
 				meta,
 				inside > 0 &&
 					el(
 						'p',
-						{ className: 'abr-card__meta' },
+						{ className: 'axle-block-restore-card__meta' },
 						sprintf(
 							/* translators: %d: number of blocks inside this block. */
 							_n( 'Holds %d inner block. Restoring it brings them all back in one step.', 'Holds %d inner blocks. Restoring it brings them all back in one step.', inside, 'axle-block-restore' ),
@@ -741,10 +741,10 @@
 						variant && el( SettingChanges, { changes: variant.changes } ),
 						variant && compareText === shownText && ! variant.changes.length && el( 'p', null, __( 'Nothing in this block would change.', 'axle-block-restore' ) )
 					),
-				'preview' === view && el( 'div', { className: 'abr-card__preview' }, el( BlockPreview, { blocks: previewBlocks, viewportWidth: 800 } ) ),
+				'preview' === view && el( 'div', { className: 'axle-block-restore-card__preview' }, el( BlockPreview, { blocks: previewBlocks, viewportWidth: 800 } ) ),
 				el(
 					'div',
-					{ className: 'abr-card__actions' },
+					{ className: 'axle-block-restore-card__actions' },
 					el( Button, { variant: 'tertiary', isPressed: 'preview' === view, onClick: () => toggle( 'preview' ) }, __( 'Preview', 'axle-block-restore' ) ),
 					canDiff && el( Button, { variant: 'tertiary', isPressed: 'diff' === view, onClick: () => toggle( 'diff' ) }, __( 'Show changes', 'axle-block-restore' ) ),
 					actions
@@ -866,7 +866,7 @@
 										__( 'Restore styling only', 'axle-block-restore' )
 									),
 								el( Button, { variant: 'secondary', onClick: () => onInsertAfter( item.block ) }, __( 'Insert below as a copy', 'axle-block-restore' ) ),
-								notes.length > 0 && el( 'span', { className: 'abr-card__note' }, notes.join( ' ' ) )
+								notes.length > 0 && el( 'span', { className: 'axle-block-restore-card__note' }, notes.join( ' ' ) )
 						  ),
 				} );
 			} )
@@ -896,7 +896,7 @@
 			null,
 			el(
 				'p',
-				{ className: 'abr-summary' },
+				{ className: 'axle-block-restore-summary' },
 				sprintf(
 					/* translators: 1: blocks in the revision, 2: how many differ from now. */
 					_n( '%1$d block in this revision, %2$d different from now.', '%1$d blocks in this revision, %2$d different from now.', items.length, 'axle-block-restore' ),
@@ -981,7 +981,7 @@
 		if ( 'removed' === entry.type ) {
 			body = el(
 				'p',
-				{ className: 'abr-card__excerpt' },
+				{ className: 'axle-block-restore-card__excerpt' },
 				previousText
 					? /* translators: %s: the text the block had. */
 					  sprintf( __( 'It was gone from this save on. The last version said: %s', 'axle-block-restore' ), matching.excerpt( previousText, '', 160 ) )
@@ -990,21 +990,21 @@
 		} else if ( change && change.text && entry.previous ) {
 			body = el( DiffView, { before: previousText, after: item.text, label: __( 'Changes in this version', 'axle-block-restore' ) } );
 		} else if ( item.text ) {
-			body = el( 'p', { className: 'abr-card__excerpt' }, matching.excerpt( item.text, '', 240 ) );
+			body = el( 'p', { className: 'axle-block-restore-card__excerpt' }, matching.excerpt( item.text, '', 240 ) );
 		} else {
-			body = el( 'p', { className: 'abr-card__excerpt is-empty' }, __( 'No text in this block.', 'axle-block-restore' ) );
+			body = el( 'p', { className: 'axle-block-restore-card__excerpt is-empty' }, __( 'No text in this block.', 'axle-block-restore' ) );
 		}
 
 		return el(
 			Card,
-			{ className: 'abr-card abr-history__entry' + ( linked ? ' is-linked' : '' ), size: 'small', ref: cardRef },
+			{ className: 'axle-block-restore-card axle-block-restore-history__entry' + ( linked ? ' is-linked' : '' ), size: 'small', ref: cardRef },
 			el(
 				CardHeader,
 				null,
 				el( Tone, { tone: STATE_TONES[ entry.type ], state: 'history-' + entry.type }, labels[ entry.type ] ),
 				el(
 					'span',
-					{ className: 'abr-card__badges' },
+					{ className: 'axle-block-restore-card__badges' },
 					linked && el( Tone, { tone: 'info', state: 'linked' }, __( 'From your link', 'axle-block-restore' ) ),
 					isCurrent && el( Tone, { tone: STATE_TONES.current, state: 'current' }, __( 'Not saved yet', 'axle-block-restore' ) ),
 					same && el( Tone, { tone: 'good', state: 'same' }, __( 'Same as now', 'axle-block-restore' ) )
@@ -1015,7 +1015,7 @@
 				null,
 				el(
 					'p',
-					{ className: 'abr-card__meta' },
+					{ className: 'axle-block-restore-card__meta' },
 					isCurrent
 						? __( 'In the editor now', 'axle-block-restore' )
 						: [
@@ -1025,7 +1025,7 @@
 									: __( 'Saved', 'axle-block-restore' ),
 								' · ',
 								el( When, { key: 'when', value: entry.when, format } ),
-								entry.autosave && el( 'span', { key: 'auto', className: 'abr-tag' }, __( 'Autosave', 'axle-block-restore' ) ),
+								entry.autosave && el( 'span', { key: 'auto', className: 'axle-block-restore-tag' }, __( 'Autosave', 'axle-block-restore' ) ),
 								later > 0 &&
 									' · ' +
 										sprintf(
@@ -1036,12 +1036,12 @@
 						  ]
 				),
 				body,
-				change && change.attributes.length > 0 && el( 'p', { className: 'abr-card__meta' }, __( 'Settings changed: ', 'axle-block-restore' ), change.attributes.map( ( name, index ) => el( Fragment, { key: name }, index > 0 && ', ', el( 'code', null, name ) ) ) ),
+				change && change.attributes.length > 0 && el( 'p', { className: 'axle-block-restore-card__meta' }, __( 'Settings changed: ', 'axle-block-restore' ), change.attributes.map( ( name, index ) => el( Fragment, { key: name }, index > 0 && ', ', el( 'code', null, name ) ) ) ),
 				change &&
 					change.inner &&
 					el(
 						'p',
-						{ className: 'abr-card__meta' },
+						{ className: 'axle-block-restore-card__meta' },
 						sprintf(
 							/* translators: 1: blocks inside that were added, 2: removed, 3: changed. */
 							__( 'Inside: %1$d added, %2$d removed, %3$d changed', 'axle-block-restore' ),
@@ -1050,12 +1050,12 @@
 							change.inner.changed
 						)
 					),
-				'preview' === view && item && el( 'div', { className: 'abr-card__preview' }, el( BlockPreview, { blocks: [ item.block ], viewportWidth: 800 } ) ),
+				'preview' === view && item && el( 'div', { className: 'axle-block-restore-card__preview' }, el( BlockPreview, { blocks: [ item.block ], viewportWidth: 800 } ) ),
 				'more' === view &&
 					item &&
 					el(
 						'div',
-						{ className: 'abr-card__actions' },
+						{ className: 'axle-block-restore-card__actions' },
 						variants.map( ( variant ) =>
 							el(
 								Button,
@@ -1068,7 +1068,7 @@
 				item &&
 					el(
 						'div',
-						{ className: 'abr-card__actions' },
+						{ className: 'axle-block-restore-card__actions' },
 						el( Button, { variant: 'tertiary', isPressed: 'preview' === view, onClick: () => toggle( 'preview' ) }, __( 'Preview', 'axle-block-restore' ) ),
 						! isCurrent && ! same && el( Button, { variant: 'primary', onClick: () => onRestore( 'replace', item.block ) }, __( 'Replace current block', 'axle-block-restore' ) ),
 						! isCurrent && ! same && el( Button, { variant: 'secondary', onClick: () => onInsertAfter( item.block ) }, __( 'Insert below as a copy', 'axle-block-restore' ) ),
@@ -1206,7 +1206,7 @@
 			);
 		}
 		if ( loading && ! looked.length ) {
-			return el( 'p', { className: 'abr-loading', role: 'status', 'aria-busy': 'true' }, el( Spinner ), ' ', __( 'Looking through revisions…', 'axle-block-restore' ) );
+			return el( 'p', { className: 'axle-block-restore-loading', role: 'status', 'aria-busy': 'true' }, el( Spinner ), ' ', __( 'Looking through revisions…', 'axle-block-restore' ) );
 		}
 		if ( ! looked.length ) {
 			return el(
@@ -1219,10 +1219,10 @@
 
 		return el(
 			'div',
-			{ className: 'abr-history', 'aria-busy': fetching ? 'true' : 'false' },
+			{ className: 'axle-block-restore-history', 'aria-busy': fetching ? 'true' : 'false' },
 			el(
 				'p',
-				{ className: 'abr-summary', role: 'status' },
+				{ className: 'axle-block-restore-summary', role: 'status' },
 				sprintf(
 					/* translators: %d: number of changes found to the block. */
 					_n( '%d change to this block found.', '%d changes to this block found.', entries.length, 'axle-block-restore' ),
@@ -1239,11 +1239,11 @@
 			1 === entries.length && ! fetching && el( Notice, { status: 'info', isDismissible: false }, __( 'This block has no earlier versions in the revisions looked through. It may be new, or older than they reach.', 'axle-block-restore' ) ),
 			el(
 				'ol',
-				{ className: 'abr-timeline', 'aria-label': __( 'Versions of this block, newest first', 'axle-block-restore' ) },
+				{ className: 'axle-block-restore-timeline', 'aria-label': __( 'Versions of this block, newest first', 'axle-block-restore' ) },
 				entries.slice( 0, shown ).map( ( entry, index ) =>
 					el(
 						'li',
-						{ key: entry.type + ':' + entry.revisionId + ':' + index, className: 'abr-timeline__item' },
+						{ key: entry.type + ':' + entry.revisionId + ':' + index, className: 'axle-block-restore-timeline__item' },
 						el( HistoryEntry, { entry, target, format, linked: index === linkedIndex, onRestore, onInsertAfter, onCopy } )
 					)
 				)
@@ -1266,24 +1266,24 @@
 
 		return el(
 			'ul',
-			{ className: 'abr-results', 'aria-label': __( 'Search results', 'axle-block-restore' ) },
+			{ className: 'axle-block-restore-results', 'aria-label': __( 'Search results', 'axle-block-restore' ) },
 			results.map( ( result, index ) => {
 				const newest = revisionsById[ result.revisionIds[ 0 ] ];
 				const type = getBlockType( result.name );
 
 				return el(
 					'li',
-					{ key: index, className: 'abr-result' },
+					{ key: index, className: 'axle-block-restore-result' },
 					el(
 						Card,
 						{ size: 'small' },
 						el(
 							CardBody,
 							null,
-							el( 'p', { className: 'abr-result__text' }, el( Highlight, { text: matching.excerpt( result.text, query, 200 ), query } ) ),
+							el( 'p', { className: 'axle-block-restore-result__text' }, el( Highlight, { text: matching.excerpt( result.text, query, 200 ), query } ) ),
 							el(
 								'p',
-								{ className: 'abr-result__meta' },
+								{ className: 'axle-block-restore-result__meta' },
 								sprintf(
 									/* translators: 1: block type, 2: number of revisions, 3: date of the newest one. */
 									_n( '%1$s in %2$d revision, newest %3$s', '%1$s in %2$d revisions, newest %3$s', result.revisionIds.length, 'axle-block-restore' ),
@@ -1384,7 +1384,7 @@
 			);
 		}
 		if ( loading && ! looked.length ) {
-			return el( 'p', { className: 'abr-loading', role: 'status', 'aria-busy': 'true' }, el( Spinner ), ' ', __( 'Looking through revisions…', 'axle-block-restore' ) );
+			return el( 'p', { className: 'axle-block-restore-loading', role: 'status', 'aria-busy': 'true' }, el( Spinner ), ' ', __( 'Looking through revisions…', 'axle-block-restore' ) );
 		}
 		if ( ! looked.length ) {
 			return el(
@@ -1411,7 +1411,7 @@
 		return el(
 			Fragment,
 			null,
-			el( 'p', { className: 'abr-summary', role: 'status' }, summary, loading && el( Fragment, null, ' ', el( Spinner ) ) ),
+			el( 'p', { className: 'axle-block-restore-summary', role: 'status' }, summary, loading && el( Fragment, null, ' ', el( Spinner ) ) ),
 			! removed.length &&
 				el(
 					Notice,
@@ -1430,7 +1430,7 @@
 					status: entry.rewritten ? { type: 'changed', label: __( 'Rewritten since', 'axle-block-restore' ) } : { type: 'removed', label: __( 'Removed', 'axle-block-restore' ) },
 					meta: el(
 						'p',
-						{ className: 'abr-card__meta' },
+						{ className: 'axle-block-restore-card__meta' },
 						author
 							? /* translators: %s: name of the person who saved the revision. */
 							  sprintf( __( 'Last in a revision saved by %s', 'axle-block-restore' ), author )
@@ -1536,7 +1536,7 @@
 			return el( Notice, { status: 'error', isDismissible: false, actions: [ { label: __( 'Try again', 'axle-block-restore' ), onClick: history.retry } ] }, history.error );
 		}
 		if ( currentVersion.loading || ! version ) {
-			return el( 'p', { className: 'abr-loading', role: 'status', 'aria-busy': 'true' }, el( Spinner ), ' ', __( 'Loading this post…', 'axle-block-restore' ) );
+			return el( 'p', { className: 'axle-block-restore-loading', role: 'status', 'aria-busy': 'true' }, el( Spinner ), ' ', __( 'Loading this post…', 'axle-block-restore' ) );
 		}
 
 		// An option holds plain text, so it carries both the relative and the exact time.
@@ -1582,7 +1582,7 @@
 					key: version.id + ':' + item.path.join( '.' ),
 					item,
 					status: null,
-					meta: item.path.length > 1 ? el( 'p', { className: 'abr-card__meta' }, __( 'Inside another block', 'axle-block-restore' ) ) : null,
+					meta: item.path.length > 1 ? el( 'p', { className: 'axle-block-restore-card__meta' }, __( 'Inside another block', 'axle-block-restore' ) ) : null,
 					actions: el(
 						Fragment,
 						null,
@@ -1613,9 +1613,9 @@
 				null,
 				el(
 					'div',
-					{ className: 'abr-source' },
+					{ className: 'axle-block-restore-source' },
 					el( 'strong', null, chosen.title || __( '(no title)', 'axle-block-restore' ) ),
-					el( 'span', { className: 'abr-card__meta' }, chosen.type_label ),
+					el( 'span', { className: 'axle-block-restore-card__meta' }, chosen.type_label ),
 					el( Button, { variant: 'tertiary', onClick: () => setChosen( null ) }, __( 'Choose another post', 'axle-block-restore' ) )
 				),
 				el( SourceBlocks, {
@@ -1630,7 +1630,7 @@
 		return el(
 			Fragment,
 			null,
-			el( 'p', { className: 'abr-summary' }, __( 'Search the posts and pages you can edit, pick one of its versions, then copy a block from it.', 'axle-block-restore' ) ),
+			el( 'p', { className: 'axle-block-restore-summary' }, __( 'Search the posts and pages you can edit, pick one of its versions, then copy a block from it.', 'axle-block-restore' ) ),
 			el( SearchControl, {
 				label: __( 'Search posts and pages', 'axle-block-restore' ),
 				placeholder: __( 'Search by title or text…', 'axle-block-restore' ),
@@ -1640,7 +1640,7 @@
 				__next40pxDefaultSize: true,
 			} ),
 			error && el( Notice, { status: 'error', isDismissible: false, actions: [ { label: __( 'Try again', 'axle-block-restore' ), onClick: retry } ] }, error ),
-			loading && el( 'p', { className: 'abr-loading', role: 'status', 'aria-busy': 'true' }, el( Spinner ), ' ', __( 'Searching…', 'axle-block-restore' ) ),
+			loading && el( 'p', { className: 'axle-block-restore-loading', role: 'status', 'aria-busy': 'true' }, el( Spinner ), ' ', __( 'Searching…', 'axle-block-restore' ) ),
 			! loading &&
 				! error &&
 				! posts.length &&
@@ -1653,21 +1653,21 @@
 				posts.length > 0 &&
 				el(
 					'ul',
-					{ className: 'abr-results', 'aria-label': __( 'Posts you can edit', 'axle-block-restore' ) },
+					{ className: 'axle-block-restore-results', 'aria-label': __( 'Posts you can edit', 'axle-block-restore' ) },
 					posts.map( ( post ) =>
 						el(
 							'li',
-							{ key: post.id, className: 'abr-result' },
+							{ key: post.id, className: 'axle-block-restore-result' },
 							el(
 								Card,
 								{ size: 'small' },
 								el(
 									CardBody,
 									null,
-									el( 'p', { className: 'abr-result__text' }, el( 'strong', null, post.title || __( '(no title)', 'axle-block-restore' ) ) ),
+									el( 'p', { className: 'axle-block-restore-result__text' }, el( 'strong', null, post.title || __( '(no title)', 'axle-block-restore' ) ) ),
 									el(
 										'p',
-										{ className: 'abr-result__meta' },
+										{ className: 'axle-block-restore-result__meta' },
 										post.type_label,
 										' · ',
 										post.status,
@@ -1976,7 +1976,7 @@
 				setSelectedId( next.id );
 				setFocusText( '' );
 				window.requestAnimationFrame( () => {
-					const option = document.getElementById( 'abr-revision-' + next.id );
+					const option = document.getElementById( 'axle-block-restore-revision-' + next.id );
 					if ( option ) {
 						option.focus();
 					}
@@ -2031,7 +2031,7 @@
 				sprintf( __( 'This %s has no revisions yet. WordPress saves one each time it is updated.', 'axle-block-restore' ), data.post.noun )
 			);
 		} else if ( ! selected ) {
-			body = el( 'p', { className: 'abr-loading', role: 'status', 'aria-busy': 'true' }, el( Spinner ), ' ', __( 'Loading revisions…', 'axle-block-restore' ) );
+			body = el( 'p', { className: 'axle-block-restore-loading', role: 'status', 'aria-busy': 'true' }, el( Spinner ), ' ', __( 'Loading revisions…', 'axle-block-restore' ) );
 		} else if ( target ) {
 			body = el( BlockVersions, {
 				key: selected.id,
@@ -2079,24 +2079,24 @@
 				Button,
 				{
 					key: revision.id,
-					id: 'abr-revision-' + revision.id,
+					id: 'axle-block-restore-revision-' + revision.id,
 					role: 'option',
 					'aria-selected': revision.id === selectedId,
 					// Only the selected option is in the tab order; the arrow keys reach the rest.
 					tabIndex: revision.id === selectedId ? 0 : -1,
 					// Core's pressed look, as a class: aria-pressed is not allowed on an option.
-					className: 'abr-revision' + ( revision.id === selectedId ? ' is-selected is-pressed' : '' ),
+					className: 'axle-block-restore-revision' + ( revision.id === selectedId ? ' is-selected is-pressed' : '' ),
 					onClick: () => {
 						setSelectedId( revision.id );
 						setFocusText( '' );
 					},
 				},
-				el( 'span', { className: 'abr-revision__date' }, el( When, { value: revision.when, format: dateFormat } ), who && ' · ' + who ),
+				el( 'span', { className: 'axle-block-restore-revision__date' }, el( When, { value: revision.when, format: dateFormat } ), who && ' · ' + who ),
 				el(
 					'span',
-					{ className: 'abr-revision__meta' },
-					revision.foreignAutosave && el( 'span', { className: 'abr-tag' }, __( 'Unsaved', 'axle-block-restore' ) ),
-					own && el( 'span', { className: 'abr-tag' }, __( 'Autosave', 'axle-block-restore' ) ),
+					{ className: 'axle-block-restore-revision__meta' },
+					revision.foreignAutosave && el( 'span', { className: 'axle-block-restore-tag' }, __( 'Unsaved', 'axle-block-restore' ) ),
+					own && el( 'span', { className: 'axle-block-restore-tag' }, __( 'Autosave', 'axle-block-restore' ) ),
 					count
 						? /* translators: %d: number of differences. */
 						  sprintf( _n( '%d difference', '%d differences', count, 'axle-block-restore' ), count )
@@ -2157,7 +2157,7 @@
 				title: modalTitle( view, target ),
 				onRequestClose: onClose,
 				size: 'large',
-				className: 'abr-modal',
+				className: 'axle-block-restore-modal',
 			},
 			linkMissing &&
 				el(
@@ -2170,7 +2170,7 @@
 			el(
 				TabPanel,
 				{
-					className: 'abr-tabs',
+					className: 'axle-block-restore-tabs',
 					tabs: tabs,
 					initialTabName: view,
 					onSelect: setView,
@@ -2190,7 +2190,7 @@
 						null,
 						el(
 							'div',
-							{ className: 'abr-search', ref: rootRef },
+							{ className: 'axle-block-restore-search', ref: rootRef },
 							el( SearchControl, {
 								label: __( 'Find text in old revisions', 'axle-block-restore' ),
 								placeholder: target
@@ -2217,11 +2217,11 @@
 							  } )
 							: el(
 									'div',
-									{ className: 'abr-layout' },
+									{ className: 'axle-block-restore-layout' },
 									el(
 										'div',
 										{
-											className: 'abr-revisions',
+											className: 'axle-block-restore-revisions',
 											role: 'listbox',
 											'aria-label': __( 'Revisions', 'axle-block-restore' ),
 											onKeyDown: moveSelection,
@@ -2229,29 +2229,29 @@
 										autosaves.length > 0 &&
 											el(
 												'div',
-												{ role: 'group', 'aria-label': __( 'Unsaved work from other people', 'axle-block-restore' ), className: 'abr-revisions__group' },
-												el( 'p', { className: 'abr-revisions__heading', 'aria-hidden': 'true' }, __( 'Unsaved work from other people', 'axle-block-restore' ) ),
+												{ role: 'group', 'aria-label': __( 'Unsaved work from other people', 'axle-block-restore' ), className: 'axle-block-restore-revisions__group' },
+												el( 'p', { className: 'axle-block-restore-revisions__heading', 'aria-hidden': 'true' }, __( 'Unsaved work from other people', 'axle-block-restore' ) ),
 												autosaves.map( renderOption )
 											),
 										autosaves.length > 0
 											? el(
 													'div',
-													{ role: 'group', 'aria-label': __( 'Saved revisions', 'axle-block-restore' ), className: 'abr-revisions__group' },
-													el( 'p', { className: 'abr-revisions__heading', 'aria-hidden': 'true' }, __( 'Saved revisions', 'axle-block-restore' ) ),
+													{ role: 'group', 'aria-label': __( 'Saved revisions', 'axle-block-restore' ), className: 'axle-block-restore-revisions__group' },
+													el( 'p', { className: 'axle-block-restore-revisions__heading', 'aria-hidden': 'true' }, __( 'Saved revisions', 'axle-block-restore' ) ),
 													revisions.map( renderOption )
 											  )
 											: revisions.map( renderOption ),
-										loading && el( 'p', { className: 'abr-loading', role: 'status', 'aria-busy': 'true' }, el( Spinner ), ' ', __( 'Loading revisions…', 'axle-block-restore' ) ),
+										loading && el( 'p', { className: 'axle-block-restore-loading', role: 'status', 'aria-busy': 'true' }, el( Spinner ), ' ', __( 'Loading revisions…', 'axle-block-restore' ) ),
 										hasMore && ! loading && el( Button, { variant: 'link', onClick: loadMore }, __( 'Load older revisions', 'axle-block-restore' ) )
 									),
 									el(
 										'div',
-										{ className: 'abr-blocks' },
+										{ className: 'axle-block-restore-blocks' },
 										selected &&
 											selected.foreignAutosave &&
 											el(
 												Notice,
-												{ status: 'info', isDismissible: false, className: 'abr-autosave-note' },
+												{ status: 'info', isDismissible: false, className: 'axle-block-restore-autosave-note' },
 												sprintf(
 													/* translators: 1: name of the person, 2: how long ago, e.g. "5 minutes ago". */
 													__( 'This is unsaved work by %1$s, from %2$s. WordPress replaces it the next time that person edits, so take what you need now.', 'axle-block-restore' ),
