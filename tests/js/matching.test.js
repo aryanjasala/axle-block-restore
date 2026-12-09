@@ -93,3 +93,54 @@ test( 'excerpt centres on the match', () => {
 	assert.ok( short.startsWith( '…' ) && short.endsWith( '…' ) );
 	assert.equal( m.excerpt( 'short', 'x', 40 ), 'short' );
 } );
+
+// The whole-post view: a block in a revision is compared with the same block now, never with whatever sits at its old index.
+const item = ( name, text ) => ( { name, text, print: name + ':' + text } );
+
+test( 'pairBlocks follows a block when a new one is added above it', () => {
+	const old = [ item( 'p', 'Alpha paragraph about planting tomatoes in spring.' ), item( 'p', 'Beta paragraph about watering them each morning.' ) ];
+	const now = [ item( 'p', 'New intro about our garden this year.' ), item( 'p', 'Alpha paragraph about planting tomatoes in spring.' ), item( 'p', 'Beta paragraph about watering them every evening.' ) ];
+	const result = m.pairBlocks( old, now );
+
+	assert.deepEqual( result.pairs, [ { status: 'same', current: 1 }, { status: 'changed', current: 2 } ] );
+	assert.deepEqual( result.unmatched, [ 0 ] );
+	assert.deepEqual( m.classify( old, now ), [ 'same', 'changed' ] );
+} );
+
+test( 'pairBlocks never pairs a deleted block with an unrelated new one', () => {
+	const old = [ item( 'h', 'Pricing' ), item( 'p', 'Our basic plan costs ten dollars a month.' ), item( 'p', 'Call us for a quote on bigger teams.' ) ];
+	const now = [ item( 'h', 'Pricing' ), item( 'p', 'Sign up today and get the first week free.' ), item( 'p', 'Call us for a quote on bigger teams of twenty or more.' ) ];
+	const result = m.pairBlocks( old, now );
+
+	assert.deepEqual( result.pairs.map( ( pair ) => pair.status ), [ 'same', 'missing', 'changed' ] );
+	assert.equal( result.pairs[ 2 ].current, 2 );
+	assert.deepEqual( result.unmatched, [ 1 ] );
+} );
+
+test( 'pairBlocks finds moved blocks, edited or not, and uses each block now once', () => {
+	const old = [ item( 'p', 'First thing to say here.' ), item( 'p', 'Second thing to say here, at length.' ), item( 'p', 'Same' ), item( 'p', 'Same' ) ];
+	const now = [ item( 'p', 'Second thing to say here, at length and more.' ), item( 'p', 'First thing to say here.' ), item( 'p', 'Same' ) ];
+	const result = m.pairBlocks( old, now );
+
+	assert.deepEqual( result.pairs[ 0 ], { status: 'same', current: 1 } );
+	assert.deepEqual( result.pairs[ 1 ], { status: 'changed', current: 0 } );
+	assert.deepEqual( result.pairs.slice( 2 ).map( ( pair ) => pair.status ).sort(), [ 'missing', 'same' ] );
+	assert.deepEqual( result.unmatched, [] );
+} );
+
+test( 'pairBlocks pairs blocks without text only at the same place', () => {
+	const old = [ item( 'h', 'Gallery' ), item( 'image', '' ), item( 'p', 'The end of the post.' ) ];
+	const now = [ item( 'h', 'Gallery' ), { name: 'image', text: '', print: 'image:other' }, item( 'p', 'The end of the post.' ) ];
+
+	assert.deepEqual( m.pairBlocks( old, now ).pairs[ 1 ], { status: 'changed', current: 1 } );
+} );
+
+test( 'insertionIndex puts a missing block after its nearest neighbour that is still there', () => {
+	const old = [ item( 'p', 'New intro is not here yet.' ), item( 'p', 'Kept line one.' ), item( 'p', 'Deleted line that comes back.' ), item( 'p', 'Kept line two.' ) ];
+	const now = [ item( 'p', 'Added on top later.' ), item( 'p', 'Added on top later, twice.' ), item( 'p', 'Kept line one.' ), item( 'p', 'Kept line two.' ) ];
+	const result = m.pairBlocks( old, now );
+
+	assert.equal( m.insertionIndex( result.pairs, 2, now.length ), 3 );
+	assert.equal( m.insertionIndex( result.pairs, 0, now.length ), 2 );
+	assert.equal( m.insertionIndex( [ { status: 'missing', current: -1 } ], 0, 0 ), 0 );
+} );
