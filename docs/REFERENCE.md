@@ -29,7 +29,7 @@ The window uses core components only (`Modal`, `Card`, `PanelBody`, `Button`, `N
 
 ## Site Editor
 
-Both entry points work in the Site Editor: the block menu (**Restore from a revision…**) and the editor menu (**Restore blocks from a revision**). Revisions come from the entity being edited:
+Both entry points work in the Site Editor: the block menu (**Restore from a revision…**) and the editor menu (**Restore blocks from a revision**, in the **Panels** submenu from WordPress 7.2). Revisions come from the entity being edited:
 
 | Editing | Revisions from | Capability |
 | --- | --- | --- |

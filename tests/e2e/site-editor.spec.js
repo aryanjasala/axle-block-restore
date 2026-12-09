@@ -1,4 +1,5 @@
 const { test, expect, wp, wpEval } = require( './utils' );
+const { chooseFromEditorMenu } = require( './helpers' );
 
 const THEME = process.env.WP_THEME || 'twentytwentyfive';
 const p = ( text ) => `<!-- wp:paragraph --><p>${ text }</p><!-- /wp:paragraph -->`;
@@ -88,8 +89,7 @@ test.describe( 'Axle Block Restore in the Site Editor', () => {
 		await saveVersions( rest, `/wp/v2/template-parts/${ THEME }//header`, { slug: 'header', theme: THEME } );
 		await openSiteEditor( page, 'wp_template_part', `${ THEME }//header` );
 
-		await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ).click();
-		await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
+		await chooseFromEditorMenu( page );
 		const modal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } );
 		await expect( modal.locator( '.axle-block-restore-revision' ).first() ).toBeVisible();
 
@@ -171,8 +171,7 @@ test.describe( 'Axle Block Restore in the Site Editor', () => {
 
 		// A template that still comes from the theme's files has no revisions.
 		await openSiteEditor( page, 'wp_template', `${ THEME }//single` );
-		await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ).click();
-		await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
+		await chooseFromEditorMenu( page );
 		await expect( page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } ) ).toContainText( 'still comes from the theme' );
 	} );
 

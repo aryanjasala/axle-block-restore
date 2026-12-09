@@ -46,6 +46,11 @@ test( 'demo: restore one block, then a deleted one', async ( { browser, request 
 
 			// A paragraph someone deleted, found by its text and put back where it was.
 			await demo.click( page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ), 400 );
+			// WordPress 7.2 lists the items of plugins in a "Panels" submenu.
+			const panels = page.getByRole( 'menuitem', { name: 'Panels', exact: true } );
+			if ( await panels.isVisible() ) {
+				await demo.click( panels, 400 );
+			}
 			await demo.click( page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ), 600 );
 			await demo.type( page.getByRole( 'searchbox', { name: 'Find text in old revisions' } ), 'spoon of starter' );
 			const result = page.locator( '.axle-block-restore-result' );
