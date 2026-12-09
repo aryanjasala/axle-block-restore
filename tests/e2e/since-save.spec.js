@@ -69,12 +69,16 @@ test.describe( 'Axle Block Restore: removed since the last save', () => {
 		await group.locator( '.axle-block-restore-card', { hasText: LINES[ 0 ] } ).getByRole( 'button', { name: 'Put it back where it was' } ).click();
 		await expect( removed ).toHaveCount( 0 );
 		expect( await blocksNow( page ) ).toEqual( [ LINES[ 0 ], LINES[ 2 ], LINES[ 4 ] ] );
+		// The block that came back is selected, which shows the Block tab, so go back to the post's tab.
+		await sidebar( page );
 		await expect( panel.locator( '.axle-block-restore-sidebar__removed' ) ).toHaveText( 'You removed 1 block with text since the last save. Show it' );
 
 		// Putting the last one back clears the line.
 		await panel.getByRole( 'button', { name: 'Show it' } ).click();
 		await removedWindow( page ).getByRole( 'group', { name: 'Removed since the last save' } ).getByRole( 'button', { name: 'Put it back where it was' } ).click();
 		expect( await blocksNow( page ) ).toEqual( [ LINES[ 0 ], LINES[ 1 ], LINES[ 2 ], LINES[ 4 ] ] );
+		await sidebar( page );
+		await expect( panel.getByRole( 'button', { name: 'Restore blocks from a revision' } ) ).toBeVisible();
 		await expect( panel.locator( '.axle-block-restore-sidebar__removed' ) ).toHaveCount( 0 );
 	} );
 
