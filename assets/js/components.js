@@ -237,7 +237,7 @@
 
 		// A copy never shares the Note thread of the block it came from. A block that replaces another one keeps that block's thread.
 		const kept = replacing ? wp.data.select( 'core/block-editor' ).getBlock( replacing ) : null;
-		const keptNote = kept && kept.attributes && kept.attributes.metadata ? kept.attributes.metadata.noteId : undefined;
+		const keptNote = kept && kept.attributes.metadata ? kept.attributes.metadata.noteId : undefined;
 		if ( undefined !== keptNote ) {
 			copy = Object.assign( {}, copy, { attributes: Object.assign( {}, copy.attributes, { metadata: Object.assign( {}, copy.attributes.metadata, { noteId: keptNote } ) } ) } );
 		}
