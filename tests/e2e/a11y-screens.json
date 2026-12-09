@@ -13,7 +13,7 @@
       "editor": "{post}",
       "steps": [
         { "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]" },
-        { "hover": "role=menuitem[name=/^(Panels|Restore blocks from a revision)$/i]" },
+        { "hover": "role=menuitem[name=/^(Panels$|Restore blocks from a revision)/i]" },
         { "click": "role=menuitem[name=/Restore blocks from a revision/i]" },
         { "waitFor": ".axle-block-restore-modal .axle-block-restore-card" },
         { "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )" }
@@ -30,7 +30,7 @@
       "editor": "{post}",
       "steps": [
         { "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]" },
-        { "hover": "role=menuitem[name=/^(Panels|Restore blocks from a revision)$/i]" },
+        { "hover": "role=menuitem[name=/^(Panels$|Restore blocks from a revision)/i]" },
         { "click": "role=menuitem[name=/Restore blocks from a revision/i]" },
         { "fill": "role=searchbox[name=/Find text in old revisions/i]", "value": "starter back" },
         { "waitFor": ".axle-block-restore-result" },
@@ -86,7 +86,7 @@
       "editor": "{post}",
       "steps": [
         { "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]" },
-        { "hover": "role=menuitem[name=/^(Panels|Restore blocks from a revision)$/i]" },
+        { "hover": "role=menuitem[name=/^(Panels$|Restore blocks from a revision)/i]" },
         { "click": "role=menuitem[name=/Restore blocks from a revision/i]" },
         { "click": ".axle-block-restore-card >> role=button[name=/Inside:/i]" },
         { "waitFor": ".axle-block-restore-inner__item" },
@@ -108,7 +108,7 @@
         { "evaluate": "window.wp.data.dispatch( 'core/preferences' ).set( 'core/edit-site', 'welcomeGuide', false ); window.wp.data.dispatch( 'core/preferences' ).set( 'core/edit-site', 'welcomeGuideTemplate', false ); window.wp.data.dispatch( 'core/preferences' ).set( 'core', 'welcomeGuide', false );" },
         { "press": "Escape" },
         { "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]" },
-        { "hover": "role=menuitem[name=/^(Panels|Restore blocks from a revision)$/i]" },
+        { "hover": "role=menuitem[name=/^(Panels$|Restore blocks from a revision)/i]" },
         { "click": "role=menuitem[name=/Restore blocks from a revision/i]" },
         { "waitFor": ".axle-block-restore-modal .axle-block-restore-card" },
         { "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )" }
@@ -128,7 +128,7 @@
         { "evaluate": "window.wp.data.dispatch( 'core/preferences' ).set( 'core/edit-site', 'welcomeGuide', false ); window.wp.data.dispatch( 'core/preferences' ).set( 'core/edit-site', 'welcomeGuideTemplate', false ); window.wp.data.dispatch( 'core/preferences' ).set( 'core', 'welcomeGuide', false );" },
         { "press": "Escape" },
         { "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]" },
-        { "hover": "role=menuitem[name=/^(Panels|Restore blocks from a revision)$/i]" },
+        { "hover": "role=menuitem[name=/^(Panels$|Restore blocks from a revision)/i]" },
         { "click": "role=menuitem[name=/Restore blocks from a revision/i]" },
         { "waitFor": ".axle-block-restore-modal .components-notice" },
         { "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )" }
@@ -168,7 +168,7 @@
           "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]"
         },
         {
-          "hover": "role=menuitem[name=/^(Panels|Restore blocks from a revision)$/i]"
+          "hover": "role=menuitem[name=/^(Panels$|Restore blocks from a revision)/i]"
         },
         {
           "click": "role=menuitem[name=/Restore blocks from a revision/i]"
@@ -213,7 +213,7 @@
           "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]"
         },
         {
-          "hover": "role=menuitem[name=/^(Panels|Restore blocks from a revision)$/i]"
+          "hover": "role=menuitem[name=/^(Panels$|Restore blocks from a revision)/i]"
         },
         {
           "click": "role=menuitem[name=/Restore blocks from a revision/i]"
@@ -280,7 +280,7 @@
           "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]"
         },
         {
-          "hover": "role=menuitem[name=/^(Panels|Restore blocks from a revision)$/i]"
+          "hover": "role=menuitem[name=/^(Panels$|Restore blocks from a revision)/i]"
         },
         {
           "click": "role=menuitem[name=/Restore blocks from a revision/i]"
@@ -357,7 +357,7 @@
           "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]"
         },
         {
-          "hover": "role=menuitem[name=/^(Panels|Restore blocks from a revision)$/i]"
+          "hover": "role=menuitem[name=/^(Panels$|Restore blocks from a revision)/i]"
         },
         {
           "click": "role=menuitem[name=/Restore blocks from a revision/i]"
@@ -605,7 +605,7 @@
           "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]"
         },
         {
-          "hover": "role=menuitem[name=/^(Panels|Restore blocks from a revision)$/i]"
+          "hover": "role=menuitem[name=/^(Panels$|Restore blocks from a revision)/i]"
         },
         {
           "click": "role=menuitem[name=/Restore blocks from a revision/i]"
