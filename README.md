@@ -53,7 +53,7 @@ WordPress revisions are all or nothing. If someone deleted a paragraph last week
 - **A link that opens a block's history** (`post.php?post=12&action=edit&axle-block-restore=history&revision=345&path=2`) for other plugins to use
 - The window's title follows the tab, and **Preview** comes first in every entry. Copies never share a Note thread with the original
 - Command palette: Restore blocks from a revision, Restore selected block from a revision, Show history of selected block, Find text in old revisions, Show removed blocks
-- WP-CLI (`wp axle-block-restore`), abilities for agents including the history of a block, and a Site Health test for post types that keep no revisions
+- WP-CLI (`wp axle-block-restore`) to find and restore blocks, read-only abilities for agents (list revisions, find deleted or changed text, read the history of a block), and a Site Health test for post types that keep no revisions
 
 ## Install
 
@@ -111,9 +111,11 @@ There is no build step and nothing is stored: revisions are read through the RES
 axle-block-restore.php     plugin header and PSR-4 autoloader
 src/
 ├── Plugin.php            registers the services, lists supported post types
-├── Abilities.php         abilities for agents
+├── Abilities.php         read-only abilities for agents
+├── BlockRevisions.php    finds blocks in revisions and puts one back, for WP-CLI and the abilities
 ├── Autosaves.php         other people's autosaves: who may see them, the list route
 ├── DeepLink.php          renames revision to axle-revision on history links
+├── Request.php           reads the history link's query arguments
 ├── Timeline.php          the history of one block, in PHP
 ├── Cli/Command.php       wp axle-block-restore
 ├── Health/Revisions.php  Site Health test

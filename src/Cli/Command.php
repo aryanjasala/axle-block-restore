@@ -7,34 +7,34 @@
 
 namespace AryanX\Axle\BlockRestore\Cli;
 
-use AryanX\Axle\BlockRestore\Abilities;
+use AryanX\Axle\BlockRestore\BlockRevisions;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Find and restore single blocks of a post from the command line.
  *
- * The commands do what the abilities do and run as the shell user, so they do
- * not check a logged-in user's capabilities. Paths count real blocks only, from
- * 0, separated by commas: `2` is the third top-level block, `2,0` the first
- * block inside it.
+ * The commands run as the shell user, so they do not check a logged-in user's
+ * capabilities. Only WP-CLI and the editor put blocks back: the abilities only
+ * read. Paths count real blocks only, from 0, separated by commas: `2` is the
+ * third top-level block, `2,0` the first block inside it.
  */
 final class Command {
 
 	/**
-	 * Does the work, shared with the abilities.
+	 * Does the work.
 	 *
-	 * @var Abilities
+	 * @var BlockRevisions
 	 */
-	private Abilities $abilities;
+	private BlockRevisions $revisions;
 
 	/**
 	 * Sets up the command.
 	 *
-	 * @param Abilities $abilities The abilities, whose methods do the work.
+	 * @param BlockRevisions $revisions Reads revisions and puts blocks back.
 	 */
-	public function __construct( Abilities $abilities ) {
-		$this->abilities = $abilities;
+	public function __construct( BlockRevisions $revisions ) {
+		$this->revisions = $revisions;
 	}
 
 	/**
@@ -71,7 +71,7 @@ final class Command {
 	 * @param array<string,string> $assoc_args Flags.
 	 */
 	public function revisions( $args, $assoc_args ): void {
-		$items = $this->abilities->list_revisions(
+		$items = $this->revisions->list_revisions(
 			array(
 				'post_id' => $this->post_id( $args[0] ),
 				'limit'   => (int) ( $assoc_args['limit'] ?? 20 ),
@@ -111,7 +111,7 @@ final class Command {
 	 * @param array<string,string> $assoc_args Flags.
 	 */
 	public function autosaves( $args, $assoc_args ): void {
-		$items = $this->abilities->list_autosaves( array( 'post_id' => $this->post_id( $args[0] ) ) );
+		$items = $this->revisions->list_autosaves( array( 'post_id' => $this->post_id( $args[0] ) ) );
 		$this->print_items( $items, array( 'id', 'date', 'author', 'blocks' ), $assoc_args );
 	}
 
@@ -151,7 +151,7 @@ final class Command {
 	 * @param array<string,string> $assoc_args Flags.
 	 */
 	public function find_deleted( $args, $assoc_args ): void {
-		$items = $this->abilities->find_deleted(
+		$items = $this->revisions->find_deleted(
 			array(
 				'post_id'   => $this->post_id( $args[0] ),
 				'revisions' => (int) ( $assoc_args['revisions'] ?? 20 ),
@@ -202,7 +202,7 @@ final class Command {
 		if ( mb_strlen( $args[1] ) < 2 ) {
 			\WP_CLI::error( 'The text must be at least 2 characters.' );
 		}
-		$items = $this->abilities->find_text(
+		$items = $this->revisions->find_text(
 			array(
 				'post_id'   => $this->post_id( $args[0] ),
 				'text'      => $args[1],
@@ -253,7 +253,7 @@ final class Command {
 	 * @param array<string,string> $assoc_args Flags.
 	 */
 	public function history( $args, $assoc_args ): void {
-		$history = $this->abilities->block_history(
+		$history = $this->revisions->block_history(
 			array(
 				'post_id'   => $this->post_id( $args[0] ),
 				'path'      => $this->path( $args[1] ),
@@ -324,7 +324,7 @@ final class Command {
 			$input['target_path'] = $this->path( (string) $assoc_args['target-path'] );
 		}
 
-		$result = $this->abilities->restore_block( $input );
+		$result = $this->revisions->restore_block( $input );
 		if ( is_wp_error( $result ) ) {
 			\WP_CLI::error( $result->get_error_message() );
 		}

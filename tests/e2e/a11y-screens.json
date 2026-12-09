@@ -1,6 +1,6 @@
 {
   "$comment": "Screens tests/e2e/a11y.spec.js checks with axe-core. This file belongs to the plugin: apply-template.py only writes it when it is missing. The fields are described in docs/DEVELOPMENT.md.",
-  "include": [".abr-modal"],
+  "include": [".axle-block-restore-modal"],
   "exclude": [],
   "screens": [
     {
@@ -14,7 +14,7 @@
       "steps": [
         { "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]" },
         { "click": "role=menuitem[name=/Restore blocks from a revision/i]" },
-        { "waitFor": ".abr-modal .abr-card" },
+        { "waitFor": ".axle-block-restore-modal .axle-block-restore-card" },
         { "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )" }
       ],
       "cleanup": [["post", "delete", "{post}", "--force"]]
@@ -31,7 +31,7 @@
         { "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]" },
         { "click": "role=menuitem[name=/Restore blocks from a revision/i]" },
         { "fill": "role=searchbox[name=/Find text in old revisions/i]", "value": "starter back" },
-        { "waitFor": ".abr-result" },
+        { "waitFor": ".axle-block-restore-result" },
         { "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )" }
       ],
       "cleanup": [["post", "delete", "{post}", "--force"]]
@@ -48,8 +48,8 @@
         { "evaluate": "window.wp.data.dispatch( 'core/block-editor' ).selectBlock( window.wp.data.select( 'core/block-editor' ).getBlocks()[ 0 ].clientId )" },
         { "click": "role=toolbar[name=/Block tools/i] >> role=button[name=/Options/i]" },
         { "click": "role=menuitem[name=/Restore from a revision…/i]" },
-        { "click": ".abr-card >> role=button[name=/Show changes/i]" },
-        { "waitFor": ".abr-diff" },
+        { "click": ".axle-block-restore-card >> role=button[name=/Show changes/i]" },
+        { "waitFor": ".axle-block-restore-diff" },
         { "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )" }
       ],
       "cleanup": [["post", "delete", "{post}", "--force"]]
@@ -66,8 +66,8 @@
         { "evaluate": "window.wp.data.dispatch( 'core/block-editor' ).selectBlock( window.wp.data.select( 'core/block-editor' ).getBlocks()[ 0 ].clientId )" },
         { "click": "role=toolbar[name=/Block tools/i] >> role=button[name=/Options/i]" },
         { "click": "role=menuitem[name=/Restore from a revision…/i]" },
-        { "click": ".abr-card >> role=button[name=/Show changes/i]" },
-        { "waitFor": ".abr-settings" },
+        { "click": ".axle-block-restore-card >> role=button[name=/Show changes/i]" },
+        { "waitFor": ".axle-block-restore-settings" },
         { "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )" }
       ],
       "cleanup": [
@@ -85,8 +85,8 @@
       "steps": [
         { "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]" },
         { "click": "role=menuitem[name=/Restore blocks from a revision/i]" },
-        { "click": ".abr-card >> role=button[name=/Inside:/i]" },
-        { "waitFor": ".abr-inner__item" },
+        { "click": ".axle-block-restore-card >> role=button[name=/Inside:/i]" },
+        { "waitFor": ".axle-block-restore-inner__item" },
         { "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )" }
       ],
       "cleanup": [
@@ -106,7 +106,7 @@
         { "press": "Escape" },
         { "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]" },
         { "click": "role=menuitem[name=/Restore blocks from a revision/i]" },
-        { "waitFor": ".abr-modal .abr-card" },
+        { "waitFor": ".axle-block-restore-modal .axle-block-restore-card" },
         { "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )" }
       ],
       "cleanup": [
@@ -125,7 +125,7 @@
         { "press": "Escape" },
         { "click": "role=region[name=/Editor top bar/i] >> role=button[name=/Options/i]" },
         { "click": "role=menuitem[name=/Restore blocks from a revision/i]" },
-        { "waitFor": ".abr-modal .components-notice" },
+        { "waitFor": ".axle-block-restore-modal .components-notice" },
         { "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )" }
       ],
       "cleanup": [
@@ -169,7 +169,7 @@
           "click": "role=tab[name=/Removed blocks/i]"
         },
         {
-          "waitFor": ".abr-modal .abr-card"
+          "waitFor": ".axle-block-restore-modal .axle-block-restore-card"
         },
         {
           "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )"
@@ -211,7 +211,7 @@
           "click": "role=tab[name=/Removed blocks/i]"
         },
         {
-          "waitFor": ".abr-modal .components-notice"
+          "waitFor": ".axle-block-restore-modal .components-notice"
         },
         {
           "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )"
@@ -279,7 +279,7 @@
           "value": "Sourdough"
         },
         {
-          "waitFor": ".abr-modal .abr-result"
+          "waitFor": ".axle-block-restore-modal .axle-block-restore-result"
         },
         {
           "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )"
@@ -353,10 +353,10 @@
           "value": "Pantry"
         },
         {
-          "click": ".abr-modal .abr-result >> role=button[name=/Choose this post/i]"
+          "click": ".axle-block-restore-modal .axle-block-restore-result >> role=button[name=/Choose this post/i]"
         },
         {
-          "waitFor": ".abr-modal .abr-card"
+          "waitFor": ".axle-block-restore-modal .axle-block-restore-card"
         },
         {
           "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )"
@@ -415,7 +415,7 @@
           "click": "role=menuitem[name=/Block history/i]"
         },
         {
-          "waitFor": ".abr-modal .abr-timeline__item"
+          "waitFor": ".axle-block-restore-modal .axle-block-restore-timeline__item"
         },
         {
           "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )"
@@ -468,16 +468,16 @@
           "click": "role=menuitem[name=/Block history/i]"
         },
         {
-          "waitFor": ".abr-modal .abr-timeline__item"
+          "waitFor": ".axle-block-restore-modal .axle-block-restore-timeline__item"
         },
         {
-          "click": ".abr-timeline__item >> nth=1 >> role=button[name=/More ways to restore/i]"
+          "click": ".axle-block-restore-timeline__item >> nth=1 >> role=button[name=/More ways to restore/i]"
         },
         {
-          "click": ".abr-timeline__item >> nth=1 >> role=button[name=/Preview/i]"
+          "click": ".axle-block-restore-timeline__item >> nth=1 >> role=button[name=/Preview/i]"
         },
         {
-          "waitFor": ".abr-card__preview"
+          "waitFor": ".axle-block-restore-card__preview"
         },
         {
           "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )"
@@ -524,7 +524,7 @@
           "click": "role=menuitem[name=/Block history/i]"
         },
         {
-          "waitFor": ".abr-modal .components-notice"
+          "waitFor": ".axle-block-restore-modal .components-notice"
         },
         {
           "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )"
@@ -594,7 +594,7 @@
           "click": "role=option[name=/Maria Silva/i]"
         },
         {
-          "waitFor": ".abr-autosave-note"
+          "waitFor": ".axle-block-restore-autosave-note"
         },
         {
           "evaluate": "Promise.all( document.getAnimations().map( ( animation ) => animation.finished ) )"

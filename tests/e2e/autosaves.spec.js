@@ -24,7 +24,7 @@ test.describe( 'Axle Block Restore: unsaved work of other people', () => {
 			await openEditor( page, postId );
 			await page.evaluate( () => {
 				window.robRestored = [];
-				window.wp.hooks.addAction( 'axleBlockRestore.restored', 'abr-e2e', ( details ) => window.robRestored.push( { mode: details.mode, revisionId: details.revisionId } ) );
+				window.wp.hooks.addAction( 'axleBlockRestore.restored', 'axle-block-restore-e2e', ( details ) => window.robRestored.push( { mode: details.mode, revisionId: details.revisionId } ) );
 			} );
 
 			const modal = await openPostModal( page );
@@ -39,8 +39,8 @@ test.describe( 'Axle Block Restore: unsaved work of other people', () => {
 			// Saved revisions come first in what is selected; the autosave is picked on purpose.
 			await expect( group.getByRole( 'option', { selected: true } ) ).toHaveCount( 0 );
 			await row.click();
-			await expect( modal.locator( '.abr-autosave-note' ) ).toContainText( 'unsaved work by Maria Autosave' );
-			const card = modal.locator( '.abr-card', { hasText: UNSAVED } );
+			await expect( modal.locator( '.axle-block-restore-autosave-note' ) ).toContainText( 'unsaved work by Maria Autosave' );
+			const card = modal.locator( '.axle-block-restore-card', { hasText: UNSAVED } );
 			await expect( card ).toHaveCount( 1 );
 			await card.getByRole( 'button', { name: /Insert below|Insert at the end/ } ).first().click();
 			await expect( modal ).toHaveCount( 0 );
@@ -94,10 +94,10 @@ test.describe( 'Axle Block Restore: unsaved work of other people', () => {
 				await context.close();
 			}
 
-			// The same through the PHP the abilities and WP-CLI use: nothing for this person, the list for an editor.
+			// The same through the PHP WP-CLI uses: nothing for this person, the list for an editor.
 			expect( wpEval( `wp_set_current_user( ${ contributor } ); echo count( AryanX\\Axle\\BlockRestore\\Autosaves::for_post( ${ mine } ) );` ) ).toBe( '0' );
 			expect( wpEval( `wp_set_current_user( 1 ); echo count( AryanX\\Axle\\BlockRestore\\Autosaves::for_post( ${ mine } ) );` ) ).toBe( '1' );
-			expect( wpEval( `wp_set_current_user( ${ contributor } ); $a = new AryanX\\Axle\\BlockRestore\\Abilities(); echo (int) $a->can_see_autosaves( array( 'post_id' => ${ mine } ) );` ) ).toBe( '0' );
+			expect( wpEval( `wp_set_current_user( ${ contributor } ); $r = new AryanX\\Axle\\BlockRestore\\BlockRevisions(); echo count( $r->list_autosaves( array( 'post_id' => ${ mine } ) ) );` ) ).toBe( '0' );
 		} finally {
 			wp( 'user', 'delete', contributor, '--yes', '--reassign=1' );
 			wp( 'user', 'delete', maria, '--yes', '--reassign=1' );
@@ -127,26 +127,28 @@ test.describe( 'Axle Block Restore: unsaved work of other people', () => {
 		}
 	} );
 
-	test( 'abilities and WP-CLI list the autosaves, and the restore ability takes a block from one', async ( { rest } ) => {
-		test.skip( 'yes' !== wpEval( "echo function_exists( 'wp_register_ability' ) ? 'yes' : 'no';" ), 'The Abilities API needs WordPress 6.9.' );
+	test( 'WP-CLI lists the autosaves and takes a block from one, and the abilities leave them out', async ( { rest } ) => {
 		const maria = wp( 'user', 'create', 'marias' + stamp(), `marias${ stamp() }@example.com`, '--role=editor', '--display_name=Maria Shell', '--user_pass=abr-pass-123', '--porcelain' );
 		try {
-			const postId = await createPost( rest, 'ABR autosave ability' );
+			const postId = await createPost( rest, 'ABR autosave shell' );
 			autosaveAs( maria, postId, UNSAVED );
-
-			const listed = await rest( 'GET', `/wp-abilities/v1/abilities/axle-block-restore/list-autosaves/run?input[post_id]=${ postId }` );
-			expect( listed.status ).toBe( 200 );
-			expect( listed.body ).toHaveLength( 1 );
-			expect( listed.body[ 0 ].author ).toBe( 'Maria Shell' );
-			expect( listed.body[ 0 ].blocks ).toBe( 2 );
 
 			const cli = JSON.parse( wp( 'axle-block-restore', 'autosaves', String( postId ), '--format=json' ) );
 			expect( cli ).toHaveLength( 1 );
-			expect( cli[ 0 ].id ).toBe( listed.body[ 0 ].id );
+			expect( cli[ 0 ] ).toMatchObject( { author: 'Maria Shell', blocks: 2 } );
+
+			// An agent reads saved revisions only, even with an administrator's rights: no ability lists or reads someone else's unsaved work.
+			if ( 'yes' === wpEval( "echo function_exists( 'wp_register_ability' ) ? 'yes' : 'no';" ) ) {
+				const revisions = await rest( 'GET', `/wp-abilities/v1/abilities/axle-block-restore/list-revisions/run?input[post_id]=${ postId }` );
+				expect( revisions.status ).toBe( 200 );
+				expect( revisions.body.map( ( revision ) => revision.id ) ).not.toContain( cli[ 0 ].id );
+				const found = await rest( 'GET', `/wp-abilities/v1/abilities/axle-block-restore/find-text/run?input[post_id]=${ postId }&input[text]=proofing` );
+				expect( found.status ).toBe( 200 );
+				expect( found.body ).toEqual( [] );
+			}
 
 			// Take the second block of the autosave, inserted at the end.
-			const restored = await rest( 'POST', '/wp-abilities/v1/abilities/axle-block-restore/restore-block/run', { input: { post_id: postId, revision_id: listed.body[ 0 ].id, path: [ 1 ], mode: 'insert', position: 9, force: true } } );
-			expect( restored.status ).toBe( 200 );
+			expect( wp( 'axle-block-restore', 'restore', String( postId ), String( cli[ 0 ].id ), '1', '--position=9', '--force' ) ).toContain( 'Success' );
 			expect( wp( 'post', 'get', String( postId ), '--field=post_content' ) ).toContain( UNSAVED );
 		} finally {
 			wp( 'user', 'delete', maria, '--yes', '--reassign=1' );

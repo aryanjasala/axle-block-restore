@@ -29,7 +29,7 @@ test.describe( 'Screenshots', () => {
 		await openEditor( page, postId );
 		await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ).click();
 		await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
-		await expect( page.locator( '.abr-badge--missing' ) ).toBeVisible();
+		await expect( page.locator( '.axle-block-restore-badge--missing' ) ).toBeVisible();
 		await shot( page, 1 );
 	} );
 
@@ -39,9 +39,9 @@ test.describe( 'Screenshots', () => {
 		await page.evaluate( ( id ) => window.wp.data.dispatch( 'core/block-editor' ).selectBlock( id ), clientId );
 		await page.getByRole( 'toolbar', { name: 'Block tools' } ).getByRole( 'button', { name: 'Options' } ).click();
 		await page.getByRole( 'menuitem', { name: 'Restore from a revision…' } ).click();
-		const best = page.locator( '.abr-card' ).first();
+		const best = page.locator( '.axle-block-restore-card' ).first();
 		await best.getByRole( 'button', { name: 'Show changes' } ).click();
-		await expect( best.locator( '.abr-diff' ) ).toBeVisible();
+		await expect( best.locator( '.axle-block-restore-diff' ) ).toBeVisible();
 		await shot( page, 2 );
 	} );
 
@@ -50,7 +50,7 @@ test.describe( 'Screenshots', () => {
 		await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ).click();
 		await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
 		await page.getByRole( 'searchbox', { name: 'Find text in old revisions' } ).fill( 'starter back' );
-		await expect( page.locator( '.abr-result' ) ).toHaveCount( 1 );
+		await expect( page.locator( '.axle-block-restore-result' ) ).toHaveCount( 1 );
 		await shot( page, 3 );
 	} );
 
@@ -76,9 +76,9 @@ test.describe( 'Screenshots', () => {
 		} );
 		await page.getByRole( 'toolbar', { name: 'Block tools' } ).getByRole( 'button', { name: 'Options' } ).click();
 		await page.getByRole( 'menuitem', { name: 'Restore from a revision…' } ).click();
-		const best = page.locator( '.abr-card' ).first();
+		const best = page.locator( '.axle-block-restore-card' ).first();
 		await best.getByRole( 'button', { name: 'Show changes' } ).click();
-		await expect( best.locator( '.abr-diff' ) ).toBeVisible();
+		await expect( best.locator( '.axle-block-restore-diff' ) ).toBeVisible();
 		await shot( page, 4 );
 	} );
 
@@ -97,9 +97,9 @@ test.describe( 'Screenshots', () => {
 		await openEditor( page, id );
 		await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ).click();
 		await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
-		const card = page.locator( '.abr-card', { has: page.locator( '.abr-badge--changed' ) } );
+		const card = page.locator( '.axle-block-restore-card', { has: page.locator( '.axle-block-restore-badge--changed' ) } );
 		await card.getByRole( 'button', { name: /^Inside:/ } ).click();
-		await expect( card.locator( '.abr-inner__item' ).first() ).toBeVisible();
+		await expect( card.locator( '.axle-block-restore-inner__item' ).first() ).toBeVisible();
 		await shot( page, 5 );
 	} );
 
@@ -109,8 +109,8 @@ test.describe( 'Screenshots', () => {
 		await page.evaluate( ( id ) => window.wp.data.dispatch( 'core/block-editor' ).selectBlock( id ), clientId );
 		await page.getByRole( 'toolbar', { name: 'Block tools' } ).getByRole( 'button', { name: 'Options' } ).click();
 		await page.getByRole( 'menuitem', { name: 'Block history' } ).click();
-		await expect( page.locator( '.abr-timeline__item' ).first() ).toBeVisible();
-		await expect( page.locator( '.abr-timeline__item .abr-diff' ).first() ).toBeVisible();
+		await expect( page.locator( '.axle-block-restore-timeline__item' ).first() ).toBeVisible();
+		await expect( page.locator( '.axle-block-restore-timeline__item .axle-block-restore-diff' ).first() ).toBeVisible();
 		await shot( page, 6 );
 	} );
 
@@ -130,7 +130,7 @@ test.describe( 'Screenshots', () => {
 			await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ).click();
 			await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
 			await page.getByRole( 'option', { name: /Maria Silva/ } ).click();
-			await expect( page.locator( '.abr-autosave-note' ) ).toBeVisible();
+			await expect( page.locator( '.axle-block-restore-autosave-note' ) ).toBeVisible();
 			await shot( page, 7 );
 		} finally {
 			wp( 'user', 'delete', maria, '--yes', '--reassign=1' );

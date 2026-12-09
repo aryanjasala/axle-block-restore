@@ -11,7 +11,7 @@ async function openHistory( page, clientId ) {
 	await page.getByRole( 'menuitem', { name: 'Block history' } ).click();
 	const modal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } );
 	await expect( modal.getByRole( 'tab', { name: 'Block history' } ) ).toHaveAttribute( 'aria-selected', 'true' );
-	await expect( modal.locator( '.abr-timeline__item' ).first() ).toBeVisible();
+	await expect( modal.locator( '.axle-block-restore-timeline__item' ).first() ).toBeVisible();
 	return modal;
 }
 
@@ -22,20 +22,20 @@ test.describe( 'Axle Block Restore: block history', () => {
 		const modal = await openHistory( page, await idOfBlock( page, 2 ) );
 
 		// Newest first: the edit to water and salt, then the version it came from.
-		const items = modal.locator( '.abr-timeline__item' );
+		const items = modal.locator( '.axle-block-restore-timeline__item' );
 		await expect( items ).toHaveCount( 2 );
 		await expect( items.nth( 0 ) ).toContainText( 'Edited' );
-		await expect( items.nth( 0 ).locator( '.abr-diff del' ) ).toHaveText( 'sugar, eggs.' );
-		await expect( items.nth( 0 ).locator( '.abr-diff ins' ) ).toHaveText( 'water, salt.' );
+		await expect( items.nth( 0 ).locator( '.axle-block-restore-diff del' ) ).toHaveText( 'sugar, eggs.' );
+		await expect( items.nth( 0 ).locator( '.axle-block-restore-diff ins' ) ).toHaveText( 'water, salt.' );
 		await expect( items.nth( 0 ) ).toContainText( 'Saved by admin' );
 		await expect( items.nth( 0 ).locator( 'time' ) ).toHaveAttribute( 'datetime', /\d{4}-\d{2}-\d{2}T/ );
 		await expect( items.nth( 0 ).locator( 'time' ) ).toHaveAttribute( 'title', /.+/ );
 		await expect( items.nth( 1 ) ).toContainText( 'Flour, sugar, eggs.' );
-		await expect( modal.locator( '.abr-summary' ) ).toContainText( '2 changes to this block found.' );
+		await expect( modal.locator( '.axle-block-restore-summary' ) ).toContainText( '2 changes to this block found.' );
 
 		// The older version can be previewed and restored, and undone from the notice.
 		await items.nth( 1 ).getByRole( 'button', { name: 'Preview' } ).click();
-		await expect( items.nth( 1 ).locator( '.abr-card__preview' ) ).toBeVisible();
+		await expect( items.nth( 1 ).locator( '.axle-block-restore-card__preview' ) ).toBeVisible();
 		await items.nth( 1 ).getByRole( 'button', { name: 'Replace current block' } ).click();
 		await expect( modal ).toHaveCount( 0 );
 		expect( ( await blocksNow( page ) )[ 2 ] ).toBe( 'Flour, sugar, eggs.' );
@@ -58,7 +58,7 @@ test.describe( 'Axle Block Restore: block history', () => {
 		await page.evaluate( ( id ) => window.wp.data.dispatch( 'core/block-editor' ).updateBlockAttributes( id, { content: 'Our basic plan costs fifteen dollars a month and includes every feature.' } ), await idOfBlock( page, 0 ) );
 		const modal = await openHistory( page, await idOfBlock( page, 0 ) );
 
-		const items = modal.locator( '.abr-timeline__item' );
+		const items = modal.locator( '.axle-block-restore-timeline__item' );
 		await expect( items.first() ).toContainText( 'Not saved yet' );
 		await expect( items.first() ).toContainText( 'Edited' );
 		await expect( items.filter( { hasText: 'Added back' } ) ).toHaveCount( 1 );
@@ -74,7 +74,7 @@ test.describe( 'Axle Block Restore: block history', () => {
 		await page.evaluate( ( id ) => {
 			window.wp.data.dispatch( 'core/block-editor' ).selectBlock( id );
 			window.robEntries = [];
-			window.wp.hooks.addFilter( 'axleBlockRestore.historyEntries', 'abr-e2e', ( entries ) => {
+			window.wp.hooks.addFilter( 'axleBlockRestore.historyEntries', 'axle-block-restore-e2e', ( entries ) => {
 				window.robEntries = entries.map( ( entry ) => entry.type );
 				return entries.slice( 0, 1 );
 			} );
@@ -86,7 +86,7 @@ test.describe( 'Axle Block Restore: block history', () => {
 
 		const modal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } );
 		await expect( modal.getByRole( 'tab', { name: 'Block history' } ) ).toHaveAttribute( 'aria-selected', 'true' );
-		await expect( modal.locator( '.abr-timeline__item' ) ).toHaveCount( 1 );
+		await expect( modal.locator( '.axle-block-restore-timeline__item' ) ).toHaveCount( 1 );
 		expect( await page.evaluate( () => window.robEntries ) ).toEqual( [ 'edited', 'first' ] );
 	} );
 
@@ -107,15 +107,15 @@ test.describe( 'Axle Block Restore: block history', () => {
 		const started = Date.now();
 		const modal = await openHistory( page, await idOfBlock( page, 0 ) );
 
-		await expect( modal.locator( '.abr-summary' ) ).toContainText( 'Looked through 200 revisions.', { timeout: 30000 } );
-		await expect( modal.locator( '.abr-history' ) ).toHaveAttribute( 'aria-busy', 'false' );
+		await expect( modal.locator( '.axle-block-restore-summary' ) ).toContainText( 'Looked through 200 revisions.', { timeout: 30000 } );
+		await expect( modal.locator( '.axle-block-restore-history' ) ).toHaveAttribute( 'aria-busy', 'false' );
 		expect( Date.now() - started ).toBeLessThan( 30000 );
-		await expect( modal.locator( '.abr-timeline__item' ) ).toHaveCount( 20 );
+		await expect( modal.locator( '.axle-block-restore-timeline__item' ) ).toHaveCount( 20 );
 		await modal.getByRole( 'button', { name: 'Show older changes' } ).click();
-		await expect( modal.locator( '.abr-timeline__item' ) ).toHaveCount( 40 );
+		await expect( modal.locator( '.axle-block-restore-timeline__item' ) ).toHaveCount( 40 );
 
 		await modal.getByRole( 'button', { name: 'Look further back' } ).click();
-		await expect( modal.locator( '.abr-summary' ) ).toContainText( 'Looked through 210 revisions.', { timeout: 30000 } );
+		await expect( modal.locator( '.axle-block-restore-summary' ) ).toContainText( 'Looked through 210 revisions.', { timeout: 30000 } );
 		await expect( modal.getByRole( 'button', { name: 'Look further back' } ) ).toHaveCount( 0 );
 	} );
 
@@ -154,7 +154,7 @@ test.describe( 'Axle Block Restore: insert below as a copy', () => {
 		const clientId = await idOfBlock( page, 2 );
 		const modal = await openHistory( page, clientId );
 
-		await modal.locator( '.abr-timeline__item' ).nth( 1 ).getByRole( 'button', { name: 'Insert below as a copy' } ).click();
+		await modal.locator( '.axle-block-restore-timeline__item' ).nth( 1 ).getByRole( 'button', { name: 'Insert below as a copy' } ).click();
 		await expect( modal ).toHaveCount( 0 );
 
 		const after = await blocksNow( page );
@@ -185,7 +185,7 @@ test.describe( 'Axle Block Restore: insert below as a copy', () => {
 		await openEditor( page, postId );
 		const modal = await openHistory( page, await idOfBlock( page, 0 ) );
 
-		await modal.locator( '.abr-timeline__item' ).nth( 1 ).getByRole( 'button', { name: 'Insert below as a copy' } ).click();
+		await modal.locator( '.axle-block-restore-timeline__item' ).nth( 1 ).getByRole( 'button', { name: 'Insert below as a copy' } ).click();
 
 		const anchors = await page.evaluate( () => window.wp.data.select( 'core/block-editor' ).getBlocks().map( ( block ) => block.attributes.anchor ) );
 		expect( anchors ).toEqual( [ 'pricing', 'pricing-copy' ] );
@@ -197,10 +197,10 @@ test.describe( 'Axle Block Restore: insert below as a copy', () => {
 		await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ).click();
 		await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
 		const modal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } );
-		await expect( modal.locator( '.abr-revision' ).first() ).toBeVisible();
+		await expect( modal.locator( '.axle-block-restore-revision' ).first() ).toBeVisible();
 		const before = await blocksNow( page );
 
-		const changed = modal.locator( '.abr-card', { hasText: 'Flour, sugar, eggs.' } );
+		const changed = modal.locator( '.axle-block-restore-card', { hasText: 'Flour, sugar, eggs.' } );
 		await changed.getByRole( 'button', { name: 'Insert below as a copy' } ).click();
 
 		const after = await blocksNow( page );

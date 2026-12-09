@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for who may use the abilities, and the block history ability.
+ * Tests for who may use the abilities, that they only read, and the block history they return.
  *
  * @package AryanX\Axle\BlockRestore
  */
@@ -8,6 +8,7 @@
 namespace AryanX\Axle\BlockRestore\Tests\Unit;
 
 use AryanX\Axle\BlockRestore\Abilities;
+use AryanX\Axle\BlockRestore\BlockRevisions;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
@@ -71,6 +72,29 @@ final class AbilitiesTest extends TestCase {
 		$this->assertFalse( ( new Abilities() )->can_edit( array( 'post_id' => 7 ) ) );
 	}
 
+	public function test_every_ability_only_reads_and_none_puts_a_block_back(): void {
+		$registered = array();
+		Functions\when( 'wp_register_ability' )->alias(
+			static function ( $name, $args ) use ( &$registered ) {
+				$registered[ $name ] = $args;
+			}
+		);
+
+		( new Abilities() )->register_abilities();
+
+		$names = array_keys( $registered );
+		sort( $names );
+		$this->assertSame( array( 'axle-block-restore/block-history', 'axle-block-restore/find-deleted', 'axle-block-restore/find-text', 'axle-block-restore/list-revisions' ), $names );
+		foreach ( $registered as $name => $args ) {
+			$this->assertTrue( $args['meta']['annotations']['readonly'], $name );
+			$this->assertFalse( $args['meta']['annotations']['destructive'], $name );
+			$this->assertIsArray( $args['execute_callback'], $name );
+			$this->assertInstanceOf( BlockRevisions::class, $args['execute_callback'][0], $name );
+			$this->assertNotSame( 'restore_block', $args['execute_callback'][1], $name );
+			$this->assertSame( 'can_edit', $args['permission_callback'][1], $name );
+		}
+	}
+
 	public function test_block_history_reads_the_revisions_of_that_post_only(): void {
 		$paragraph = static function ( string $text ): string {
 			return '<!-- wp:paragraph --><p>' . $text . '</p><!-- /wp:paragraph -->';
@@ -120,7 +144,7 @@ final class AbilitiesTest extends TestCase {
 		Functions\when( 'wp_is_post_autosave' )->justReturn( false );
 		Actions\expectDone( 'axle_block_restore_history_read' )->once();
 
-		$result = ( new Abilities() )->block_history(
+		$result = ( new BlockRevisions() )->block_history(
 			array(
 				'post_id' => 7,
 				'path'    => array( 0 ),
@@ -138,7 +162,7 @@ final class AbilitiesTest extends TestCase {
 		Functions\when( 'parse_blocks' )->justReturn( array() );
 		Functions\when( 'wp_get_post_revisions' )->justReturn( array() );
 
-		$result = ( new Abilities() )->block_history(
+		$result = ( new BlockRevisions() )->block_history(
 			array(
 				'post_id' => 7,
 				'path'    => array( 4 ),
