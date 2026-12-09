@@ -1,6 +1,6 @@
 // Block history and "insert below as a copy": the history of one block, the way to put a version next to the current one, and the notice after it.
 const { test, expect, openEditor, wp, wpEval } = require( './utils' );
-const { p, createPost, blocksNow } = require( './helpers' );
+const { p, NOTICE, createPost, blocksNow, chooseFromEditorMenu } = require( './helpers' );
 
 // The paragraph at index 2 of the posts createPost() makes: "Flour, sugar, eggs." in the first two saves, "Flour, water, salt." now.
 const idOfBlock = ( page, index ) => page.evaluate( ( i ) => window.wp.data.select( 'core/block-editor' ).getBlocks()[ i ].clientId, index );
@@ -166,7 +166,7 @@ test.describe( 'Axle Block Restore: insert below as a copy', () => {
 		expect( ids[ 2 ] ).toBe( clientId );
 
 		// A copy gets the editor's own notice, because a snackbar holds only one action.
-		const notice = page.locator( '.components-notice', { hasText: 'Block inserted below as a copy.' } );
+		const notice = page.locator( NOTICE, { hasText: 'Block inserted below as a copy.' } );
 		await expect( notice ).toContainText( 'Block inserted below as a copy.' );
 		await notice.getByRole( 'button', { name: 'Compare' } ).click();
 		await expect.poll( () => page.evaluate( () => window.wp.data.select( 'core/block-editor' ).getSelectedBlockClientId() ) ).toBe( ids[ 3 ] );
@@ -194,8 +194,7 @@ test.describe( 'Axle Block Restore: insert below as a copy', () => {
 	test( 'every restore shows the notice with Undo and Compare, for a changed block in the revision view too', async ( { page, rest } ) => {
 		const postId = await createPost( rest, 'ABR copy revision view' );
 		await openEditor( page, postId );
-		await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ).click();
-		await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
+		await chooseFromEditorMenu( page );
 		const modal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } );
 		await expect( modal.locator( '.axle-block-restore-revision' ).first() ).toBeVisible();
 		const before = await blocksNow( page );
@@ -206,7 +205,7 @@ test.describe( 'Axle Block Restore: insert below as a copy', () => {
 		const after = await blocksNow( page );
 		expect( after ).toHaveLength( before.length + 1 );
 		expect( after[ 3 ] ).toBe( 'Flour, sugar, eggs.' );
-		const notice = page.locator( '.components-notice', { hasText: 'Block inserted below as a copy.' } );
+		const notice = page.locator( NOTICE, { hasText: 'Block inserted below as a copy.' } );
 		await expect( notice.getByRole( 'button', { name: 'Undo' } ) ).toBeVisible();
 		await expect( notice.getByRole( 'button', { name: 'Compare' } ) ).toBeVisible();
 	} );

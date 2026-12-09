@@ -2,6 +2,7 @@
 // Run on demand: npm run screenshots
 const { test, expect, openEditor } = require( './utils' );
 const { prepareSite, shot } = require( './utils/media' );
+const { chooseFromEditorMenu } = require( './helpers' );
 const p = ( text ) => `<!-- wp:paragraph --><p>${ text }</p><!-- /wp:paragraph -->`;
 const h = ( text ) => `<!-- wp:heading --><h2 class="wp-block-heading">${ text }</h2><!-- /wp:heading -->`;
 
@@ -27,8 +28,7 @@ test.describe( 'Screenshots', () => {
 
 	test( '1: restoring a deleted paragraph', async ( { page } ) => {
 		await openEditor( page, postId );
-		await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ).click();
-		await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
+		await chooseFromEditorMenu( page );
 		await expect( page.locator( '.axle-block-restore-badge--missing' ) ).toBeVisible();
 		await shot( page, 1 );
 	} );
@@ -47,8 +47,7 @@ test.describe( 'Screenshots', () => {
 
 	test( '3: finding deleted text across revisions', async ( { page } ) => {
 		await openEditor( page, postId );
-		await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ).click();
-		await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
+		await chooseFromEditorMenu( page );
 		await page.getByRole( 'searchbox', { name: 'Find text in old revisions' } ).fill( 'starter back' );
 		await expect( page.locator( '.axle-block-restore-result' ) ).toHaveCount( 1 );
 		await shot( page, 3 );
@@ -95,8 +94,7 @@ test.describe( 'Screenshots', () => {
 			await save( id, { content, status: 'publish' } );
 		}
 		await openEditor( page, id );
-		await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ).click();
-		await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
+		await chooseFromEditorMenu( page );
 		const card = page.locator( '.axle-block-restore-card', { has: page.locator( '.axle-block-restore-badge--changed' ) } );
 		await card.getByRole( 'button', { name: /^Inside:/ } ).click();
 		await expect( card.locator( '.axle-block-restore-inner__item' ).first() ).toBeVisible();
@@ -127,8 +125,7 @@ test.describe( 'Screenshots', () => {
 			const draft = Buffer.from( VERSIONS[ 1 ] + '\n\n' + p( 'Maria\'s note: feed the starter twice a day when the kitchen is warm.' ) ).toString( 'base64' );
 			wpEval( `sleep( 2 ); wp_set_current_user( ${ maria } ); wp_create_post_autosave( array( 'post_ID' => ${ id }, 'post_title' => 'Sourdough for beginners', 'post_content' => base64_decode( '${ draft }' ), 'post_type' => 'post' ) );` );
 			await openEditor( page, id );
-			await page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ).click();
-			await page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ).click();
+			await chooseFromEditorMenu( page );
 			await page.getByRole( 'option', { name: /Maria Silva/ } ).click();
 			await expect( page.locator( '.axle-block-restore-autosave-note' ) ).toBeVisible();
 			await shot( page, 7 );
