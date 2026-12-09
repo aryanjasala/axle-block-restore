@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
 final class Command {
 
 	/**
-	 * Does the work.
+	 * Reads revisions and puts blocks back.
 	 *
 	 * @var BlockRevisions
 	 */

@@ -1,6 +1,6 @@
 # Reference
 
-## How it finds "the same block"
+## Finding "the same block"
 
 Blocks have no permanent ID between saves. For the selected block, every block of the same type in the revision is a candidate, scored by:
 

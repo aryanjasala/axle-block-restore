@@ -34,7 +34,7 @@ final class PostSearch implements Service {
 	}
 
 	/**
-	 * Registers the route.
+	 * Registers GET axle-block-restore/v1/posts, the post search behind "Copy from another post".
 	 */
 	public function register_route(): void {
 		register_rest_route(
