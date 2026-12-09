@@ -109,29 +109,236 @@
 	}
 
 	/**
+	 * Pairs of equal entries of two lists that keep their order, as many as possible (the longest common subsequence).
+	 *
+	 * Very long lists fall back to taking equal entries in order as they come, so the work stays small.
+	 *
+	 * @param {string[]} a First list.
+	 * @param {string[]} b Second list.
+	 * @return {Array<number[]>} Index pairs [i, j], in order.
+	 */
+	function commonPairs( a, b ) {
+		var pairs = [];
+		var table = [];
+		var i;
+		var j;
+		var from = 0;
+
+		if ( a.length * b.length > MAX_DIFF_CELLS ) {
+			a.forEach( function ( value, index ) {
+				var at = b.indexOf( value, from );
+				if ( at !== -1 ) {
+					pairs.push( [ index, at ] );
+					from = at + 1;
+				}
+			} );
+			return pairs;
+		}
+
+		for ( i = 0; i <= a.length; i++ ) {
+			table.push( new Array( b.length + 1 ).fill( 0 ) );
+		}
+		for ( i = a.length - 1; i >= 0; i-- ) {
+			for ( j = b.length - 1; j >= 0; j-- ) {
+				table[ i ][ j ] = a[ i ] === b[ j ] ? table[ i + 1 ][ j + 1 ] + 1 : Math.max( table[ i + 1 ][ j ], table[ i ][ j + 1 ] );
+			}
+		}
+		i = 0;
+		j = 0;
+		while ( i < a.length && j < b.length ) {
+			if ( a[ i ] === b[ j ] ) {
+				pairs.push( [ i, j ] );
+				i++;
+				j++;
+			} else if ( table[ i + 1 ][ j ] >= table[ i ][ j + 1 ] ) {
+				i++;
+			} else {
+				j++;
+			}
+		}
+
+		return pairs;
+	}
+
+	/**
+	 * Finds each top-level block of a revision in the post as it is now.
+	 *
+	 * Blocks have no stable IDs between saves, so a block is never compared
+	 * with whatever sits at its old index. Identical blocks pair first, in
+	 * order, then identical blocks that moved. Between two identical
+	 * neighbours, a block of the same type pairs when its text is alike enough,
+	 * or a little alike and at the same place in that stretch (blocks without
+	 * text only at the same place). Last, an edited block that moved further
+	 * pairs when its text is alike enough. Each block now pairs once at most.
+	 *
+	 * @param {Array<{name: string, text: string, print: string}>} revisionItems Top-level blocks of the revision.
+	 * @param {Array<{name: string, text: string, print: string}>} currentItems  Top-level blocks in the editor.
+	 * @param {{similarity: number, positionSimilarity: number}}   [options]     Thresholds, as for the block history.
+	 * @return {{pairs: Array<{status: string, current: number}>, unmatched: number[]}} Per revision block: "same", "changed" or "missing", and the index of its block now (-1 when missing). `unmatched`: indexes of blocks now that are not in the revision.
+	 */
+	function pairBlocks( revisionItems, currentItems, options ) {
+		var settings = historySettings( options );
+		var textOf = function ( item ) {
+			return 'string' === typeof item.text ? item.text : '';
+		};
+		var a = revisionItems.map( function ( item ) {
+			return item.print;
+		} );
+		var b = currentItems.map( function ( item ) {
+			return item.print;
+		} );
+		var pairs = revisionItems.map( function () {
+			return { status: 'missing', current: -1 };
+		} );
+		var claimed = currentItems.map( function () {
+			return false;
+		} );
+		var anchors = commonPairs( a, b );
+		var oldAt = 0;
+		var curAt = 0;
+
+		function take( i, j, status ) {
+			pairs[ i ] = { status: status, current: j };
+			claimed[ j ] = true;
+		}
+
+		// Pairs edited blocks among some revision blocks and some blocks now, best pair first.
+		function pairEdited( oldIndexes, curIndexes, local ) {
+			var candidates = [];
+
+			oldIndexes.forEach( function ( i, oldOffset ) {
+				var item = revisionItems[ i ];
+				var sameType = curIndexes.filter( function ( j ) {
+					return currentItems[ j ].name === item.name;
+				} );
+				var onlyOne =
+					1 === sameType.length &&
+					1 ===
+						oldIndexes.filter( function ( k ) {
+							return revisionItems[ k ].name === item.name;
+						} ).length;
+
+				curIndexes.forEach( function ( j, curOffset ) {
+					var other = currentItems[ j ];
+					var alike;
+					var samePlace;
+					var accepted;
+
+					if ( other.name !== item.name ) {
+						return;
+					}
+					alike = similarity( textOf( item ), textOf( other ) );
+					samePlace = local && ( oldOffset === curOffset || onlyOne );
+					if ( '' === textOf( item ) && '' === textOf( other ) ) {
+						accepted = samePlace;
+					} else {
+						accepted = alike >= settings.similarity || ( samePlace && alike >= settings.positionSimilarity );
+					}
+					if ( accepted ) {
+						candidates.push( { i: i, j: j, score: alike + ( samePlace ? 0.3 : 0 ), distance: Math.abs( oldOffset - curOffset ) } );
+					}
+				} );
+			} );
+
+			candidates
+				.sort( function ( x, y ) {
+					return y.score - x.score || x.distance - y.distance || x.i - y.i;
+				} )
+				.forEach( function ( candidate ) {
+					if ( -1 === pairs[ candidate.i ].current && ! claimed[ candidate.j ] ) {
+						take( candidate.i, candidate.j, 'changed' );
+					}
+				} );
+		}
+
+		// Indexes from `from` up to `to` that are not paired yet, in the revision or now.
+		function unpaired( inRevision, from, to ) {
+			var out = [];
+			var k;
+			for ( k = from; k < to; k++ ) {
+				if ( inRevision ? -1 === pairs[ k ].current : ! claimed[ k ] ) {
+					out.push( k );
+				}
+			}
+			return out;
+		}
+
+		anchors.forEach( function ( pair ) {
+			take( pair[ 0 ], pair[ 1 ], 'same' );
+		} );
+
+		// Identical blocks that moved: the nearest copy that is still free.
+		revisionItems.forEach( function ( item, i ) {
+			var best = -1;
+			if ( -1 !== pairs[ i ].current ) {
+				return;
+			}
+			b.forEach( function ( print, j ) {
+				if ( print === a[ i ] && ! claimed[ j ] && ( -1 === best || Math.abs( j - i ) < Math.abs( best - i ) ) ) {
+					best = j;
+				}
+			} );
+			if ( -1 !== best ) {
+				take( i, best, 'same' );
+			}
+		} );
+
+		// Edited blocks between the same two identical neighbours.
+		anchors.concat( [ [ revisionItems.length, currentItems.length ] ] ).forEach( function ( bound ) {
+			pairEdited( unpaired( true, oldAt, bound[ 0 ] ), unpaired( false, curAt, bound[ 1 ] ), true );
+			oldAt = bound[ 0 ] + 1;
+			curAt = bound[ 1 ] + 1;
+		} );
+
+		// Edited blocks that moved past a neighbour.
+		pairEdited( unpaired( true, 0, revisionItems.length ), unpaired( false, 0, currentItems.length ), false );
+
+		return {
+			pairs: pairs,
+			unmatched: unpaired( false, 0, currentItems.length ),
+		};
+	}
+
+	/**
 	 * Compares a revision's top-level blocks with the post as it is now.
 	 *
-	 * "same": an identical block exists now. "changed": the block now at that
-	 * position has the same type but different content. "missing": neither,
-	 * so the block was deleted or moved and changed.
+	 * "same": an identical block exists now. "changed": the same block is in
+	 * the post now with other content. "missing": it is not, so it was deleted.
+	 * See pairBlocks() for how a block is found again.
 	 *
-	 * @param {Array<{name: string, print: string}>} revisionItems Top-level blocks of the revision.
-	 * @param {Array<{name: string, print: string}>} currentItems  Top-level blocks in the editor.
+	 * @param {Array<{name: string, text: string, print: string}>} revisionItems Top-level blocks of the revision.
+	 * @param {Array<{name: string, text: string, print: string}>} currentItems  Top-level blocks in the editor.
 	 * @return {string[]} One status per revision block.
 	 */
 	function classify( revisionItems, currentItems ) {
-		var currentPrints = new Set(
-			currentItems.map( function ( item ) {
-				return item.print;
-			} )
-		);
-
-		return revisionItems.map( function ( item, index ) {
-			if ( currentPrints.has( item.print ) ) {
-				return 'same';
-			}
-			return currentItems[ index ] && currentItems[ index ].name === item.name ? 'changed' : 'missing';
+		return pairBlocks( revisionItems, currentItems ).pairs.map( function ( pair ) {
+			return pair.status;
 		} );
+	}
+
+	/**
+	 * Where a revision block that is missing now goes back: after the nearest earlier block that is still there, else before the nearest later one.
+	 *
+	 * @param {Array<{current: number}>} pairs        Result of pairBlocks().pairs.
+	 * @param {number}                   index        Index of the missing block in the revision.
+	 * @param {number}                   currentCount How many top-level blocks there are now.
+	 * @return {number} Index to insert at, in the post now.
+	 */
+	function insertionIndex( pairs, index, currentCount ) {
+		var k;
+
+		for ( k = index - 1; k >= 0; k-- ) {
+			if ( pairs[ k ].current >= 0 ) {
+				return pairs[ k ].current + 1;
+			}
+		}
+		for ( k = index + 1; k < pairs.length; k++ ) {
+			if ( pairs[ k ].current >= 0 ) {
+				return pairs[ k ].current;
+			}
+		}
+
+		return Math.min( index, currentCount );
 	}
 
 	/**
@@ -1171,6 +1378,8 @@
 		flatten: flatten,
 		rankCandidates: rankCandidates,
 		classify: classify,
+		pairBlocks: pairBlocks,
+		insertionIndex: insertionIndex,
 		wordDiff: wordDiff,
 		search: search,
 		excerpt: excerpt,

@@ -31,4 +31,22 @@ final class Request {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only navigation, see the class comment.
 		return sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
 	}
+
+	/**
+	 * Every query argument that is plain text, unslashed and sanitized. Lists are left out.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function all(): array {
+		$query = array();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only navigation, see the class comment.
+		foreach ( array_keys( $_GET ) as $key ) {
+			$value = self::text( (string) $key );
+			if ( null !== $value ) {
+				$query[ (string) $key ] = $value;
+			}
+		}
+
+		return $query;
+	}
 }

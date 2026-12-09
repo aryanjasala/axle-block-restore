@@ -60,6 +60,18 @@ final class Revisions implements Service {
 	}
 
 	/**
+	 * A post type's name as people read it, such as "Patterns" for wp_block.
+	 *
+	 * @param string $post_type Post type.
+	 * @return string
+	 */
+	private function label( string $post_type ): string {
+		$object = get_post_type_object( $post_type );
+
+		return $object && isset( $object->labels->name ) && '' !== (string) $object->labels->name ? (string) $object->labels->name : $post_type;
+	}
+
+	/**
 	 * The Site Health test: recommended when a post type keeps no revisions.
 	 *
 	 * @return array Site Health result.
@@ -88,7 +100,7 @@ final class Revisions implements Service {
 			sprintf(
 				/* translators: %s: post type names, separated by commas. */
 				__( 'These post types keep no revisions: %s. Axle Block Restore brings blocks back from revisions, so it finds nothing for them.', 'axle-block-restore' ),
-				implode( ', ', $none )
+				implode( ', ', array_map( array( $this, 'label' ), $none ) )
 			)
 		) . '</p>';
 		$result['actions'] = '<p>' . esc_html__( 'Remove the line that sets WP_POST_REVISIONS to 0 or false in wp-config.php, or the code that filters wp_revisions_to_keep.', 'axle-block-restore' ) . '</p>';
