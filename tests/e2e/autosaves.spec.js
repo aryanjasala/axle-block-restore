@@ -42,7 +42,7 @@ test.describe( 'Axle Block Restore: unsaved work of other people', () => {
 			await expect( modal.locator( '.axle-block-restore-autosave-note' ) ).toContainText( 'unsaved work by Maria Autosave' );
 			const card = modal.locator( '.axle-block-restore-card', { hasText: UNSAVED } );
 			await expect( card ).toHaveCount( 1 );
-			await card.getByRole( 'button', { name: /Insert below|Insert at the end/ } ).first().click();
+			await card.getByRole( 'button', { name: /Restore it here|Insert below|Insert at the end/ } ).first().click();
 			await expect( modal ).toHaveCount( 0 );
 
 			expect( ( await blocksNow( page ) ).join( '|' ) ).toContain( UNSAVED );
