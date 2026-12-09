@@ -826,6 +826,8 @@
 					__nextHasNoMarginBottom: true,
 				} ),
 			rows.map( ( { item, variants, byMode }, index ) => {
+				// One primary action per view, as in core: the first block that can be restored.
+				const primary = index === rows.findIndex( ( row ) => ! row.item.same ) ? 'primary' : 'secondary';
 				const notes = [];
 				if ( byMode.content && byMode.content.same ) {
 					notes.push( __( 'The content is the same as now.', 'axle-block-restore' ) );
@@ -852,7 +854,7 @@
 						: el(
 								Fragment,
 								null,
-								el( Button, { variant: 'primary', onClick: () => onRestore( 'replace', item.block ) }, __( 'Replace current block', 'axle-block-restore' ) ),
+								el( Button, { variant: primary, onClick: () => onRestore( 'replace', item.block ) }, __( 'Replace current block', 'axle-block-restore' ) ),
 								byMode.content &&
 									el(
 										Button,
@@ -885,6 +887,8 @@
 		const items = revision.top.map( ( item, index ) => ( { item, index, status: statuses[ index ] } ) );
 		const differing = items.filter( ( row ) => 'same' !== row.status );
 		const shown = showAll ? items : differing;
+		// One primary action per view, as in core: the first block that can be restored.
+		const firstActionable = shown.findIndex( ( row ) => 'same' !== row.status );
 		const labels = {
 			same: __( 'Same as now', 'axle-block-restore' ),
 			changed: __( 'Changed since', 'axle-block-restore' ),
@@ -911,7 +915,7 @@
 				__nextHasNoMarginBottom: true,
 			} ),
 			! shown.length && el( Notice, { status: 'info', isDismissible: false }, __( 'Every block in this revision is the same as in the post now.', 'axle-block-restore' ) ),
-			shown.map( ( row ) =>
+			shown.map( ( row, position ) =>
 				el( BlockCard, {
 					key: row.index,
 					item: row.item,
@@ -930,8 +934,8 @@
 									Fragment,
 									null,
 									'changed' === row.status &&
-										el( Button, { variant: 'primary', onClick: () => onReplaceAt( row.item.block, row.index ) }, __( 'Replace current version', 'axle-block-restore' ) ),
-									'missing' === row.status && el( Button, { variant: 'primary', onClick: () => onInsertAt( row.item.block, row.index ) }, __( 'Restore it here', 'axle-block-restore' ) ),
+										el( Button, { variant: position === firstActionable ? 'primary' : 'secondary', onClick: () => onReplaceAt( row.item.block, row.index ) }, __( 'Replace current version', 'axle-block-restore' ) ),
+									'missing' === row.status && el( Button, { variant: position === firstActionable ? 'primary' : 'secondary', onClick: () => onInsertAt( row.item.block, row.index ) }, __( 'Restore it here', 'axle-block-restore' ) ),
 									el( Button, { variant: 'secondary', onClick: () => onInsertBelow( row.item.block, row.index ) }, __( 'Insert below as a copy', 'axle-block-restore' ) )
 							  ),
 				} )
