@@ -36,7 +36,7 @@ Every restore has **Insert below as a copy**. The old version goes under the cur
 **Bring back a deleted block**
 
 1. Open the editor's main menu (⋮ at the top right).
-2. Choose **Restore blocks from a revision**.
+2. Choose **Restore blocks from a revision**. From WordPress 7.2 it is in the **Panels** submenu.
 3. Pick a revision. Its blocks are labelled **Not in the post now**, **Changed since** or **Same as now**.
 4. Click **Restore it here** to put a deleted block back where it was.
 
