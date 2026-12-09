@@ -9,7 +9,7 @@ Blocks have no permanent ID between saves. For the selected block, every block o
 
 The highest score is marked **Best match**. Candidates identical to the current block are hidden unless you ask for them.
 
-For the whole post, each top-level block in the revision is **Same as now** when an identical block exists now, **Changed since** when the block now at that position has the same type, and **Not in the post now** otherwise.
+For the whole post, each top-level block in the revision is found again in the post now, never compared with whatever sits at its old position. Identical blocks pair first, in order (so blocks added or removed elsewhere do not shift the rest), then identical blocks that moved. Between two identical neighbours, a block of the same type pairs when it shares at least half of its words, or a fifth of them at the same place in that stretch (a block with no text only at the same place). Last, an edited block that moved further pairs when it shares at least half of its words. Each block now pairs once at most. A block is then **Same as now**, **Changed since** (compared with, and replaced over, the block it paired with), or **Not in the post now**. **Restore it here** puts a missing block after its nearest earlier neighbour that is still there, else before the nearest later one. The thresholds follow `axleBlockRestore.historySimilarity`. The count next to each revision is its blocks that differ or are gone, plus the blocks added since.
 
 ## Scripts
 
@@ -17,7 +17,7 @@ There is no build step. The scripts use the `wp.*` globals WordPress already loa
 
 | Script | Job |
 | --- | --- |
-| `assets/js/matching.js` | Block text, similarity ranking, classification, word diff, revision search, attribute roles, partial restores, the inner block comparison, the removed blocks list with the position a block goes back to, the block history timeline, and unique anchors for copies. No WordPress dependency, so it is unit tested in Node |
+| `assets/js/matching.js` | Block text, similarity ranking, pairing a revision's blocks with the post now, word diff, revision search, attribute roles, partial restores, the inner block comparison, the removed blocks list with the position a block goes back to, the block history timeline, and unique anchors for copies. No WordPress dependency, so it is unit tested in Node |
 | `assets/js/components.js` | The restore window, built on `wp.components` and `wp.blockEditor`, and the lookup of which entity a block belongs to |
 | `assets/js/index.js` | The menu entries (`BlockSettingsMenuControls` for **Restore from a revision…** and **Block history**, `PluginMoreMenuItem`) and the command palette entries |
 | `src/DeepLink.php` | Renames `revision` to `axle-revision` on history links, so core's own revisions view does not open |
@@ -177,7 +177,7 @@ $url = add_query_arg(
 
 WordPress keeps one autosave per person per post, and only that person is told about it. If a colleague's browser died halfway through an edit, the text is in the database and nobody else can see it. In the post editor, the **By revision** list starts with **Unsaved work from other people**: one row for each person who left an autosave on this post, with their name, how long ago, and **Unsaved** next to the number of differences. Pick a row to see its blocks, matched to the post as it is now with the same matching as the saved revisions. Every restore works: **Replace current block**, **Insert below as a copy**, **Put it back**, the other ways to restore, and one block from inside a group. Nothing is saved until you update the post, and Ctrl+Z takes it back.
 
-An autosave is replaced the next time its author edits, so the window says so, and shows its age. It is not history, so **Block history** and **Removed blocks** leave it out. Your own autosave stays among the saved revisions, tagged **Autosave**.
+An autosave is replaced the next time its author edits, so the window says so, and shows its age. An autosave older than the post's last save is left out, as WordPress itself does: somebody saved the post after it, so it is not unsaved work any more (`axle_block_restore_autosaves_include_older` lists those too). The list asks the database for autosaves by name, one row per person, not for every revision. It is not history, so **Block history** and **Removed blocks** leave it out. Your own autosave stays among the saved revisions, tagged **Autosave**.
 
 Who sees it: a person who may edit this post and other people's posts of its type (`edit_post` for the post, and the post type's `edit_others_posts`, changed with `axle_block_restore_autosaves_capability`). Everyone else gets no name, no text and no count from this plugin's window, route and WP-CLI (core's own revision routes are left as core has them):
 
@@ -191,7 +191,11 @@ Who sees it: a person who may edit this post and other people's posts of its typ
 
 A copy also loses its link to a Note (`metadata.noteId`), on the block and on every block inside it, because it would otherwise point at the original's thread. WordPress's own Duplicate keeps the link. A version that replaces a block keeps the Note thread of the block it replaces.
 
-After a restore the editor shows a notice with **Undo**, which is the editor's own undo, one step. After a copy the notice also has **Compare**, which selects the new block and scrolls to it. A snackbar can hold one action only, so a copy gets the editor's own notice and the other restores keep the snackbar with **Undo**.
+After a restore the editor shows a notice with **Undo**. Undo takes back that restore only, whatever you did after it: it removes the copy, or puts the replaced block back as it was. Once the restored block is edited or gone, the notice goes away, because its Undo would then take back your edit too; Ctrl+Z still works as usual. After a copy the notice also has **Compare**, which selects the new block and scrolls to it. A snackbar can hold one action only, so a copy gets the editor's own notice and the other restores keep the snackbar with **Undo**. One restore notice shows at a time.
+
+## Locked templates
+
+WordPress refuses a new block where a template is locked (`templateLock` `all`, `insert` or `contentOnly`, on a post type or on a block such as a Group) or where a block only allows some blocks inside it. **Replace current block**, **Insert below as a copy**, **Restore it here** and the other ways that put a block in are refused there: the window stays open and says that nothing changed. **Restore content only** and **Restore styling only** change the block where it is, which a lock allows, so they work in locked places.
 
 ## WP-CLI
 
@@ -208,9 +212,11 @@ Restoring only the content or only the styling is an editor feature: the saved m
 | `wp axle-block-restore history <post> <path> [--revisions=100]` | Every version of the block at `path` in the post as it is now |
 | `wp axle-block-restore restore <post> <revision> <path> [--mode=insert\|replace] [--position=<n>] [--target-path=<path>] [--force]` | Puts one block from a revision back. Saves the post, so it can be undone |
 
+Without `--user`, `restore` saves the rest of the post as it is, embeds and scripts included: WP-CLI turns WordPress's HTML filter (kses) off when no user is given. With `--user`, that person's rights apply, as in the editor: for someone without `unfiltered_html`, WordPress filters the whole post, not only the restored block.
+
 ## Site Health
 
-Tools > Site Health has a test, **Revisions for Axle Block Restore**. It is recommended when a post type that has the plugin keeps no revisions (`WP_POST_REVISIONS` set to 0 or false, or a `wp_revisions_to_keep` filter), because there is then nothing to restore from.
+Tools > Site Health has a test, **Revisions for Axle Block Restore**. It is recommended when a post type that has the plugin keeps no revisions (named by its label, such as Patterns) (`WP_POST_REVISIONS` set to 0 or false, or a `wp_revisions_to_keep` filter), because there is then nothing to restore from.
 
 ## The states of the window
 
@@ -219,7 +225,7 @@ Each revision and block carries a tone and a word. The tones are core's `Badge` 
 | Label | Tone | Means |
 | --- | --- | --- |
 | Not in the post now | error | The block is in the revision and not in the post |
-| Changed since | warning | The block now at that position has the same type and different content |
+| Changed since | warning | The same block is in the post now with other content |
 | Same as now | good | An identical block exists now |
 | Best match | info | The closest version of the selected block |
 | Found by your search | info | The block you picked in the search results |
@@ -250,6 +256,7 @@ PHP:
 | `axle_block_restore_history_similarity` | filter | `( array $settings, int $post_id )`. `similarity` (default 0.5) and `position_similarity` (default 0.2), the shares of words two versions need in common, as in the editor |
 | `axle_block_restore_autosaves_capability` | filter | `( string $capability, string $post_type )`. Capability, besides `edit_post`, needed to see and restore from other people's autosaves. Default the post type's `edit_others_posts` |
 | `axle_block_restore_autosaves_limit` | filter | `( int $limit, int $post_id )`. Most autosaves of other people in the list. Default 20 |
+| `axle_block_restore_autosaves_include_older` | filter | `( bool $include, int $post_id )`. Whether autosaves older than the post's last save are listed too. Default false |
 | `axle_block_restore_autosaves` | filter | `( array $items, int $post_id )`. The list the editor shows, after the capability check. Each item has `id`, `author_id`, `author`, `date_gmt` and `content` |
 | `axle_block_restore_autosaves_listed` | action | `( int $post_id, array $items )`. Autosaves of other people were listed for the current person |
 | `axle_block_restore_history_read` | action | `( int $post_id, int[] $path, array $history )`. The history of a block was read through the ability or WP-CLI |
@@ -266,13 +273,14 @@ JavaScript, through `wp.hooks`:
 | `axleBlockRestore.removedSimilarity` | filter | `( number similarity )`. Share of words, 0 to 1, a block of the same type now must have in common with an old block for it to count as edited, not removed. Default 0.6. 1 lists every block that is not identical |
 | `axleBlockRestore.removedBlocks` | filter | `( Object[] entries, { revisionIds } )`. The blocks listed as removed, newest removal first. Each has `name`, `title`, `text`, `path`, `block`, `revisionId`, `revisionIds` and `rewritten` |
 | `axleBlockRestore.historyRevisions` | filter | `( number count )`. How many revisions Block history looks through before it offers **Look further back**, 1 to 1000. Default 200 |
-| `axleBlockRestore.historySimilarity` | filter | `( { similarity, positionSimilarity } settings )`. Share of words, 0 to 1, two versions need in common for the history to follow the block: `similarity` (default 0.5), and `positionSimilarity` for the same type at the same place (default 0.2) |
+| `axleBlockRestore.historySimilarity` | filter | `( { similarity, positionSimilarity } settings )`. Share of words, 0 to 1, two versions need in common for the history to follow the block, and for the whole-post view to pair a revision's block with the block now: `similarity` (default 0.5), and `positionSimilarity` for the same type at the same place (default 0.2) |
 | `axleBlockRestore.historyEntries` | filter | `( Object[] entries, { clientId, revisionIds } )`. The entries of a block's history, newest first. Each has `type` (`first`, `added`, `edited`, `removed`, `readded`), `revisionId` (`current` for what is not saved), `revisionIds`, `when`, `author`, `autosave`, `item` (the version, or null for removed), `previous` and `change` |
 | `axleBlockRestore.uniqueAnchors` | filter | `( boolean unique, Object block )`. Whether a block put into the post gets anchors that no other block uses. Default true |
 | `axleBlockRestore.windowTitle` | filter | `( string title, string view, Object\|null target )`. The window's title. By default it names the open tab: "History of this Paragraph", "Removed blocks", "Copy from another post" |
 | `axleBlockRestore.deepLinkEnabled` | filter | `( boolean enabled, { revision, path, anchor, clientId } link )`. Whether a history link opens the window. Default true |
 | `axleBlockRestore.deepLinkOpened` | action | `( { clientId, revision, missing } )`. A history link opened the window. `clientId` is the block it was matched to now, or null. `missing` is true when the link named a block that is not in the post any more |
 | `axleBlockRestore.restoredMessage` | filter | `( string message, string mode )`. The message of the notice after a restore or insert |
+| `axleBlockRestore.refusedMessage` | filter | `( string message, string mode )`. The message the window shows when the editor refuses a restore (a locked template, or a place that only takes some blocks) |
 | `axleBlockRestore.copyPostTypes` | filter | `( string[] postTypes )`. Post types the Another post view offers. Can only narrow the PHP list. An empty array hides the view |
 | `axleBlockRestore.attributeRole` | filter | `( string role, string name, string blockName, Object schema )`. Whether an attribute is `content`, `style` or `keep` for a partial restore. Default from `block.json` `role`, the attribute's source and the style list. Any other return value is ignored |
 | `axleBlockRestore.styleAttributes` | filter | `( string[] names, string blockName )`. Attribute names that count as style. Default `style`, `className`, `align`, `layout`, `backgroundColor`, `textColor`, `fontSize`, `fontFamily`, `gradient`, `borderColor` |

@@ -113,6 +113,14 @@ At the newest 200 revisions, a page at a time, then it offers **Look further bac
 
 At the newest 20 revisions. Developers can change that with the `axleBlockRestore.removedRevisions` filter. A block you only edited is not "removed": it has to have no block of the same type with similar words left in the post. A rewritten block is listed with the label **Rewritten since**.
 
+= Does it work in locked templates? =
+
+Yes, partly. Where a template is locked, or a block only allows some blocks inside it, WordPress refuses a new block, so replacing a whole block or inserting a copy is refused there: the window stays open and says that nothing changed. **Restore content only** and **Restore styling only** change the block where it is, which a lock allows.
+
+= Does the WP-CLI restore change the rest of the post? =
+
+No. Without `--user`, WP-CLI saves the rest of the post as it is. With `--user`, that person's rights apply, as in the editor: for someone who may not post unfiltered HTML, WordPress filters the whole post.
+
 = Who can copy blocks from another post? =
 
 Only posts the person can edit are searched and listed, and the server checks permission on every post, so titles of other people's posts never reach someone who cannot edit them. Turn the feature off, or limit the post types, with the `axle_block_restore_copy_post_types` filter.

@@ -271,6 +271,9 @@ final class Command {
 	 * Puts one block from an old revision back into a post.
 	 *
 	 * Saves the post, which makes a new revision, so it can be undone.
+	 * Without --user, WP-CLI saves the rest of the post as it is. With --user,
+	 * that person's rights apply: for someone without the unfiltered_html
+	 * capability, WordPress filters the whole post, as it does in the editor.
 	 *
 	 * ## OPTIONS
 	 *

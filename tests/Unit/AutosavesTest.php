@@ -143,7 +143,7 @@ final class AutosavesTest extends TestCase {
 				function ( array $args ): array {
 					$this->assertSame( 'revision', $args['post_type'] );
 					$this->assertSame( 7, $args['post_parent'] );
-					$this->assertSame( '7-autosave-v1', $args['name'] );
+					$this->assertSame( array( '7-autosave-v1' ), $args['post_name__in'] );
 					$this->assertSame( array( 5 ), $args['author__not_in'] );
 					$this->assertLessThanOrEqual( 21, $args['posts_per_page'] );
 

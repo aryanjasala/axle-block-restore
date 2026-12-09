@@ -113,7 +113,7 @@ final class PostSearch implements Service {
 	 * Posts matching a search that the user can edit.
 	 *
 	 * @param \WP_REST_Request $request Request.
-	 * @return array[] Each post: id, title, type, type_label, status, modified, rest_base and rest_namespace.
+	 * @return array[] Each post: id, title, type, type_label, status, status_label, modified, rest_base and rest_namespace.
 	 */
 	public function search( $request ): array {
 		$allowed = self::source_post_types();
@@ -175,15 +175,18 @@ final class PostSearch implements Service {
 	 * @return array
 	 */
 	private function item( int $post_id ): array {
-		$type   = (string) get_post_type( $post_id );
-		$object = get_post_type_object( $type );
+		$type          = (string) get_post_type( $post_id );
+		$object        = get_post_type_object( $type );
+		$status        = (string) get_post_status( $post_id );
+		$status_object = get_post_status_object( $status );
 
 		return array(
 			'id'             => $post_id,
 			'title'          => html_entity_decode( wp_strip_all_tags( get_the_title( $post_id ) ), ENT_QUOTES, 'UTF-8' ),
 			'type'           => $type,
 			'type_label'     => $object && isset( $object->labels->singular_name ) ? (string) $object->labels->singular_name : $type,
-			'status'         => (string) get_post_status( $post_id ),
+			'status'         => $status,
+			'status_label'   => $status_object && isset( $status_object->label ) ? (string) $status_object->label : $status,
 			'modified'       => (string) get_post_modified_time( 'c', true, $post_id ),
 			'rest_base'      => $object && ! empty( $object->rest_base ) ? (string) $object->rest_base : $type,
 			'rest_namespace' => $object && ! empty( $object->rest_namespace ) ? (string) $object->rest_namespace : 'wp/v2',

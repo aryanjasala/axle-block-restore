@@ -41,4 +41,20 @@ final class RequestTest extends TestCase {
 		$this->assertNull( Request::text( 'revision' ) );
 		$this->assertNull( Request::text( 'missing' ) );
 	}
+
+	public function test_all_reads_every_text_argument_and_leaves_lists_out(): void {
+		$_GET = array(
+			'post' => '12',
+			'lang' => ' de ',
+			'tags' => array( 'a', 'b' ),
+		);
+
+		$this->assertSame(
+			array(
+				'post' => '12',
+				'lang' => 'de',
+			),
+			Request::all()
+		);
+	}
 }

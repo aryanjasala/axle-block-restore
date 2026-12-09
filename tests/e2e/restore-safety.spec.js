@@ -138,6 +138,7 @@ test.describe( 'Axle Block Restore: the whole-post view', () => {
 } );
 
 test.describe( 'Axle Block Restore: WP-CLI', () => {
+	// WP-CLI turns kses off when no --user is given, so a one-block restore never filters the rest of the post. This guards that.
 	test( 'a restore without --user leaves the rest of the post as it was, iframes included', async ( { rest } ) => {
 		const embed = '<!-- wp:html --><iframe src="https://example.com/map" title="Map"></iframe><!-- /wp:html -->';
 		const created = await rest( 'POST', '/wp/v2/posts', { title: 'ABR shell html', status: 'draft', content: 'Start' } );
