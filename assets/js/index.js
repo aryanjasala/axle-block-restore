@@ -331,7 +331,7 @@
 						count
 					),
 					' ',
-					el( Button, { variant: 'link', onClick: () => onOpen( { clientId: null, view: 'removed' } ) }, _n( 'Show it', 'Show them', count, 'axle-block-restore' ) ) // eslint-disable-line @wordpress/i18n-plural-placeholder -- the number is in the sentence before; a new string would lose its translations.
+					el( Button, { variant: 'link', onClick: () => onOpen( { clientId: null, view: 'removed' } ) }, 1 === count ? __( 'Show it', 'axle-block-restore' ) : __( 'Show them', 'axle-block-restore' ) )
 				),
 			el( Button, { variant: 'tertiary', icon: 'backup', className: 'axle-block-restore-sidebar__open', onClick: () => onOpen( { clientId: null } ) }, __( 'Restore blocks from a revision', 'axle-block-restore' ) )
 		);
