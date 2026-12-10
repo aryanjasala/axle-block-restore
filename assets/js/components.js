@@ -3,6 +3,9 @@
  *
  * Exposes window.axleBlockRestore.RestoreModal. Matching logic lives in
  * matching.js so it can be unit tested without WordPress.
+ *
+ * @param {Object} wp       The WordPress script globals.
+ * @param {Object} matching The helpers from matching.js.
  */
 ( function ( wp, matching ) {
 	'use strict';
@@ -228,7 +231,7 @@
 	 * thread (`metadata.noteId`) stays on the new block. Any other copy loses the
 	 * Note link, as it would otherwise point at the original's thread.
 	 *
-	 * @param {Object}  block      Block from a revision, another post or the removed list.
+	 * @param {Object} block       Block from a revision, another post or the removed list.
 	 * @param {string} [replacing] Client ID of the block the copy takes the place of.
 	 * @return {Object} Block to insert.
 	 */
@@ -516,7 +519,7 @@
 					}
 				} )
 				.finally( () => setLoading( false ) );
-		}, [ post.id, post.restBase, post.restNamespace, post.fromTheme, page, attempt ] );
+		}, [ post.id, post.restBase, post.restNamespace, post.fromTheme, page, attempt, PER_PAGE ] );
 
 		return { revisions, loading, error, none, hasMore, loadMore: () => setPage( page + 1 ), retry: () => setAttempt( attempt + 1 ) };
 	}
@@ -895,6 +898,13 @@
 					notes.push( __( 'The styling is the same as now.', 'axle-block-restore' ) );
 				}
 
+				let status = null;
+				if ( item.same ) {
+					status = { type: 'same', label: __( 'Same as now', 'axle-block-restore' ) };
+				} else if ( 0 === index && item.samePosition ) {
+					status = { type: 'match', label: __( 'Best match', 'axle-block-restore' ) };
+				}
+
 				return el( BlockCard, {
 					key: item.path.join( '.' ),
 					item,
@@ -902,11 +912,7 @@
 					variants,
 					focused: focusText === item.text,
 					compareText: target.text,
-					status: item.same
-						? { type: 'same', label: __( 'Same as now', 'axle-block-restore' ) }
-						: 0 === index && item.samePosition
-						? { type: 'match', label: __( 'Best match', 'axle-block-restore' ) }
-						: null,
+					status,
 					inner: el( InnerChanges, { old: item.block, cur: target.block, onRestore: ( entry ) => onRestoreInner( entry, target.block ), onInsertBelow: ( entry ) => onRestoreInner( entry, target.block, 'below' ) } ),
 					actions: item.same
 						? null
@@ -1106,7 +1112,7 @@
 						  ]
 				),
 				body,
-				change && change.attributes.length > 0 && el( 'p', { className: 'axle-block-restore-card__meta' }, __( 'Settings changed: ', 'axle-block-restore' ), change.attributes.map( ( name, index ) => el( Fragment, { key: name }, index > 0 && ', ', el( 'code', null, name ) ) ) ),
+				change && change.attributes.length > 0 && el( 'p', { className: 'axle-block-restore-card__meta' }, __( 'Settings changed: ', 'axle-block-restore' ), change.attributes.map( ( name, index ) => el( Fragment, { key: name }, index > 0 && ', ', el( 'code', null, name ) ) ) ), // eslint-disable-line @wordpress/i18n-no-flanking-whitespace -- a new string would lose its translations; change it in a fix: PR.
 				change &&
 					change.inner &&
 					el(
@@ -1392,7 +1398,7 @@
 	function relativeText( value ) {
 		try {
 			return humanTimeDiff ? humanTimeDiff( value ) : '';
-		} catch ( e ) {
+		} catch {
 			return '';
 		}
 	}
@@ -1460,7 +1466,6 @@
 				.filter( ( group ) => group.entries.length );
 		}, [ recent, currentAll ] );
 		const recentPrints = new Set( [].concat( ...recentGroups.map( ( group ) => group.entries.map( ( entry ) => entry.print ) ) ) );
-		const older = removed.filter( ( entry ) => ! recentPrints.has( entry.print ) );
 		// One primary action per view, as in core: the first block listed.
 		let primaryLeft = true;
 		const firstVariant = () => {
@@ -1523,6 +1528,7 @@
 			);
 		}
 
+		const older = removed.filter( ( entry ) => ! recentPrints.has( entry.print ) );
 		const summary =
 			sprintf(
 				/* translators: %d: number of removed blocks. */
@@ -1553,7 +1559,7 @@
 			older.map( ( entry ) => {
 				const revision = byId[ entry.revisionId ];
 				const author = revision && revision.axle_block_restore_author;
-				const older = entry.revisionIds.length - 1;
+				const olderRevisions = entry.revisionIds.length - 1;
 				const inside = entry.path.length > 1;
 
 				return el( BlockCard, {
@@ -1570,12 +1576,12 @@
 						' · ',
 						el( When, { value: revision && revision.when, format } ),
 						inside && ' · ' + __( 'Was inside another block', 'axle-block-restore' ),
-						older > 0 &&
+						olderRevisions > 0 &&
 							' · ' +
 								sprintf(
 									/* translators: %d: number of older revisions that also have the block. */
-									_n( 'Also in %d older revision', 'Also in %d older revisions', older, 'axle-block-restore' ),
-									older
+									_n( 'Also in %d older revision', 'Also in %d older revisions', olderRevisions, 'axle-block-restore' ),
+									olderRevisions
 								)
 					),
 					actions: el(
@@ -1915,12 +1921,12 @@
 			/**
 			 * Fires when the restore window opens.
 			 *
-			 * @param {Object}      details              What opened it.
-			 * @param {string|null} details.clientId     Selected block, or null for the whole post, template or pattern.
-			 * @param {string}      details.postType     Post type of what is being restored in.
-			 * @param {number|string} details.postId     Its ID. Templates and template parts have IDs like "theme//slug".
-			 * @param {boolean}     details.focusSearch  True when it opened on the search box.
-			 * @param {string}      details.view         The view it opened on: revisions, history, removed or other.
+			 * @param {Object}        details             What opened it.
+			 * @param {string|null}   details.clientId    Selected block, or null for the whole post, template or pattern.
+			 * @param {string}        details.postType    Post type of what is being restored in.
+			 * @param {number|string} details.postId      Its ID. Templates and template parts have IDs like "theme//slug".
+			 * @param {boolean}       details.focusSearch True when it opened on the search box.
+			 * @param {string}        details.view        The view it opened on: revisions, history, removed or other.
 			 */
 			doAction( 'axleBlockRestore.opened', { clientId: clientId || null, postType: data.post.postType, postId: data.post.id, focusSearch: !! focusSearch, view } );
 		}, [] ); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2125,14 +2131,14 @@
 			/**
 			 * Fires after a block is restored from a revision.
 			 *
-			 * @param {Object} details            What happened.
-			 * @param {string} details.mode       replace, content, style, insert-after, replace-at, insert-at, insert-below, inner-replace, inner-insert, inner-insert-below, removed-place, removed-end, removed-below, other-post-below or other-post-end.
-			 * @param {Object} details.block      The restored block, as inserted.
-			 * @param {number|string} details.revisionId Revision it came from.
-			 * @param {number|string} details.postId Post, template, template part or pattern being edited.
-			 * @param {string} details.postType   Its post type.
-			 * @param {number} [details.sourcePostId]   For other-post-below and other-post-end: the post the block was copied from. `revisionId` is then a revision of that post, or "current".
-			 * @param {string} [details.sourcePostType] Its post type.
+			 * @param {Object}        details                  What happened.
+			 * @param {string}        details.mode             replace, content, style, insert-after, replace-at, insert-at, insert-below, inner-replace, inner-insert, inner-insert-below, removed-place, removed-end, removed-below, other-post-below or other-post-end.
+			 * @param {Object}        details.block            The restored block, as inserted.
+			 * @param {number|string} details.revisionId       Revision it came from.
+			 * @param {number|string} details.postId           Post, template, template part or pattern being edited.
+			 * @param {string}        details.postType         Its post type.
+			 * @param {number}        [details.sourcePostId]   For other-post-below and other-post-end: the post the block was copied from. `revisionId` is then a revision of that post, or "current".
+			 * @param {string}        [details.sourcePostType] Its post type.
 			 */
 			doAction( 'axleBlockRestore.restored', Object.assign( { mode, block, revisionId: undefined === revisionId ? selectedId : revisionId, postId: data.post.id, postType: data.post.postType }, extra || {} ) );
 			onClose();
@@ -2267,13 +2273,13 @@
 
 		// Copies a version's markup, to paste into this post or another one.
 		const copyBlock = ( block ) => {
-			const markup = serialize( [ block ] );
 			const failed = () => createErrorNotice( __( 'Could not copy the block. Your browser did not allow it. Use "Insert below as a copy" instead.', 'axle-block-restore' ), { type: 'snackbar' } );
 
 			if ( ! window.navigator.clipboard || ! window.navigator.clipboard.writeText ) {
 				failed();
 				return;
 			}
+			const markup = serialize( [ block ] );
 			window.navigator.clipboard.writeText( markup ).then(
 				() => createSuccessNotice( __( 'Block copied. Paste it into any post.', 'axle-block-restore' ), { type: 'snackbar' } ),
 				failed
@@ -2320,7 +2326,7 @@
 				focusText,
 				onReplaceAt: ( block, index ) => {
 					const id = data.blocks[ index ].clientId;
-					const original = reader().getBlock( id );
+					const original = reader().getBlock( id ); // eslint-disable-line @wordpress/no-unused-vars-before-return -- read before replaceWith() swaps the block out, so the undo can put it back.
 					const copy = freshCopy( block, id );
 					if ( ! replaceWith( id, copy ) ) {
 						refuse( 'replace-at' );
@@ -2457,7 +2463,7 @@
 				TabPanel,
 				{
 					className: 'axle-block-restore-tabs',
-					tabs: tabs,
+					tabs,
 					initialTabName: view,
 					onSelect: setView,
 				},
@@ -2566,7 +2572,6 @@
 	 */
 	function resolveDeepLink( link ) {
 		const reader = wp.data.select( 'core/block-editor' );
-		const entity = resolveEntity( wp.data.select, null );
 		const blocks = reader.getBlocks();
 		const flat = matching.flatten( blocks );
 		const here = ( path ) => flat.find( ( item ) => item.path.join( '.' ) === path.join( '.' ) );
@@ -2592,6 +2597,7 @@
 			return Promise.resolve( result( here( link.path ) || null ) );
 		}
 
+		const entity = resolveEntity( wp.data.select, null );
 		return wp.data
 			.resolveSelect( 'core' )
 			.getPostType( entity.postType )
@@ -2617,6 +2623,7 @@
 	/**
 	 * The block that holds the post's own blocks when the editor shows the template around them, or undefined.
 	 *
+	 * @param {Function} [select] A registry's select(), such as the one useSelect passes. Default wp.data.select.
 	 * @return {string|undefined} Client ID of the Post Content block.
 	 */
 	function postContentRoot( select ) {

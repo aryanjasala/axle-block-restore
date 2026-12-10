@@ -11,11 +11,13 @@
     "plugin-check": "bin/plugin-check.sh",
     "screenshots": "SCREENSHOTS=1 playwright test screenshots",
     "demo": "DEMO=1 playwright test demo",
-    "test:unit:js": "node --test tests/js/*.test.js"
+    "test:unit:js": "node --test tests/js/*.test.js",
+    "lint:js": "wp-scripts lint-js assets"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",
-    "@playwright/test": "1.64.1"
+    "@playwright/test": "1.64.1",
+    "@wordpress/scripts": "37.3.0"
   },
   "engines": {
     "node": ">=20"
