@@ -4,7 +4,7 @@ Tags: revisions, block editor, undo, restore, blocks
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.3.0
+Stable tag: 3.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -149,6 +149,9 @@ Attributes with `role: content` in a block's `block.json`, and text read from th
 7. A colleague's unsaved work, listed first in the revision list, with its age.
 
 == Changelog ==
+
+= 3.3.1 =
+* Fix: make two strings translate correctly
 
 = 3.3.0 =
 * New: catch blocks removed since the last save, and open the restore window from the document sidebar
