@@ -3,6 +3,9 @@
  *
  * No WordPress dependencies, so the same file runs in the editor (as
  * window.axleBlockRestore.matching) and in Node unit tests (as a module).
+ *
+ * @param {Object}   root    The global object in a browser.
+ * @param {Function} factory Builds the helpers.
  */
 ( function ( root, factory ) {
 	if ( typeof module === 'object' && module.exports ) {
@@ -104,7 +107,7 @@
 	 * similarity to the current block.
 	 *
 	 * @param {Array<{name: string, path: number[], text: string, print: string}>} candidates Blocks in the revision.
-	 * @param {{name: string, path: number[], text: string, print: string}}       target     The block in the editor.
+	 * @param {{name: string, path: number[], text: string, print: string}}        target     The block in the editor.
 	 * @return {Array<Object>} Candidates of the same type, each with `same` and `score`, best first.
 	 */
 	function rankCandidates( candidates, target ) {
@@ -571,8 +574,8 @@
 	 *
 	 * @param {{name: string, attributes: Object, innerBlocks: Array}} current Block in the editor.
 	 * @param {{name: string, attributes: Object, innerBlocks: Array}} old     Block in the revision.
-	 * @param {string}                                                   mode    "replace", "content" or "style".
-	 * @param {function(string): string}                                 roleFor Role of an attribute name.
+	 * @param {string}                                                 mode    "replace", "content" or "style".
+	 * @param {function(string): string}                               roleFor Role of an attribute name.
 	 * @return {{name: string, attributes: Object, innerBlocks: Array}} Result, sharing inner blocks with the inputs.
 	 */
 	function mergeBlock( current, old, mode, roleFor ) {
@@ -684,7 +687,7 @@
 				var k;
 
 				for ( i = oldAt; i < anchor[ 0 ]; i++ ) {
-					for ( k = pointer; k < anchor[ 1 ] && curList[ k ].name !== oldList[ i ].name; k++ ) {} // eslint-disable-line no-empty
+					for ( k = pointer; k < anchor[ 1 ] && curList[ k ].name !== oldList[ i ].name; k++ ) {}
 					if ( k < anchor[ 1 ] ) {
 						for ( j = pointer; j < k; j++ ) {
 							out.push( { type: 'removed', curBlock: curList[ j ], curPath: curBase.concat( j ) } );
@@ -757,7 +760,7 @@
 	 * Finds text in revisions. Identical blocks in several revisions are grouped.
 	 *
 	 * @param {Array<{id: number, items: Array<{path: number[], name: string, text: string}>}>} revisions Newest first.
-	 * @param {string} query Text to find, at least 2 characters.
+	 * @param {string}                                                                          query     Text to find, at least 2 characters.
 	 * @return {Array<{text: string, name: string, path: number[], revisionIds: number[]}>} Matches, newest revision first.
 	 */
 	function search( revisions, query ) {
@@ -1059,9 +1062,9 @@
 	 * text only match at the same place.
 	 *
 	 * @param {Array<{name: string, path: number[], text: string, print: string}>} items    Blocks of the revision, nested ones too.
-	 * @param {{name: string, path: number[], text: string, print: string}}       tracked  Block to find.
-	 * @param {{similarity: number, positionSimilarity: number}}                  settings Thresholds.
-	 * @param {Array}                                                             [newer]  Blocks of the next newer version of the post. With copies of the block there, an identical block elsewhere may be a twin, so an edited block at the same place wins.
+	 * @param {{name: string, path: number[], text: string, print: string}}        tracked  Block to find.
+	 * @param {{similarity: number, positionSimilarity: number}}                   settings Thresholds.
+	 * @param {Array}                                                              [newer]  Blocks of the next newer version of the post. With copies of the block there, an identical block elsewhere may be a twin, so an edited block at the same place wins.
 	 * @return {Object|null} Item of the revision.
 	 */
 	function findCounterpart( items, tracked, settings, newer ) {
@@ -1127,8 +1130,8 @@
 	/**
 	 * Starts following a block back through revisions.
 	 *
-	 * @param {{name: string, path: number[], text: string, print: string, block: Object}} target The block as it is in the editor now.
-	 * @param {Array}                                                                   [items] Every block in the editor now, nested ones too. Helps tell copies of a block apart.
+	 * @param {{name: string, path: number[], text: string, print: string, block: Object}} target  The block as it is in the editor now.
+	 * @param {Array}                                                                      [items] Every block in the editor now, nested ones too. Helps tell copies of a block apart.
 	 * @return {{target: Object, tracked: Object, newer: Array, steps: Array}} Timeline with no revisions looked through yet.
 	 */
 	function startTimeline( target, items ) {
@@ -1143,9 +1146,9 @@
 	 * block was not in the post then, and the search goes on from the last
 	 * version found, in case it comes back in an older revision.
 	 *
-	 * @param {{target: Object, tracked: Object, steps: Array}} timeline  Result of startTimeline() or an earlier call.
+	 * @param {{target: Object, tracked: Object, steps: Array}}                               timeline  Result of startTimeline() or an earlier call.
 	 * @param {Array<{id: *, when: string, author: string, autosave: boolean, items: Array}>} revisions Next older revisions, newest first. Each item is `{name, path, text, print, block}`.
-	 * @param {{similarity: number, positionSimilarity: number}} [options] Thresholds.
+	 * @param {{similarity: number, positionSimilarity: number}}                              [options] Thresholds.
 	 * @return {{target: Object, tracked: Object, steps: Array}} Timeline including the new revisions.
 	 */
 	function advanceTimeline( timeline, revisions, options ) {
@@ -1170,8 +1173,8 @@
 	/**
 	 * What differs between two versions of a block.
 	 *
-	 * @param {{text: string, block: Object}|null} before   Older version.
-	 * @param {{text: string, block: Object}|null} after    Newer version.
+	 * @param {{text: string, block: Object}|null} before    Older version.
+	 * @param {{text: string, block: Object}|null} after     Newer version.
 	 * @param {function(string): string}           [roleFor] Role of an attribute. Content attributes are left out when the text changed, because the text already shows them.
 	 * @return {{text: boolean, attributes: string[], inner: {added: number, removed: number, changed: number}|null}|null} Null when either version is missing.
 	 */
@@ -1211,7 +1214,7 @@
 	 * when it differs from the newest save, with `revisionId` "current".
 	 * Saves that did not change the block are counted in `revisionIds`, not listed.
 	 *
-	 * @param {{target: Object, steps: Array}} timeline Result of advanceTimeline().
+	 * @param {{target: Object, steps: Array}} timeline  Result of advanceTimeline().
 	 * @param {function(string): string}       [roleFor] Role of an attribute, for describeChange().
 	 * @return {Array<{type: string, revisionId: *, revisionIds: Array<*>, when: string, author: string, autosave: boolean, item: Object|null, previous: Object|null, change: Object|null}>} Entries.
 	 */
@@ -1229,7 +1232,13 @@
 
 				if ( step.match ) {
 					if ( ! present ) {
-						entries.push( Object.assign( base, { type: lastSeen ? 'readded' : 0 === index ? 'first' : 'added', item: step.match, previous: lastSeen, change: describeChange( lastSeen, step.match, roleFor ) } ) );
+						var type = 'added';
+						if ( lastSeen ) {
+							type = 'readded';
+						} else if ( 0 === index ) {
+							type = 'first';
+						}
+						entries.push( Object.assign( base, { type: type, item: step.match, previous: lastSeen, change: describeChange( lastSeen, step.match, roleFor ) } ) );
 					} else if ( present.print !== step.match.print ) {
 						entries.push( Object.assign( base, { type: 'edited', item: step.match, previous: present, change: describeChange( present, step.match, roleFor ) } ) );
 					} else {
@@ -1244,8 +1253,14 @@
 			} );
 
 		if ( ! present || present.print !== timeline.target.print ) {
+			var lastType = 'added';
+			if ( present ) {
+				lastType = 'edited';
+			} else if ( lastSeen ) {
+				lastType = 'readded';
+			}
 			entries.push( {
-				type: present ? 'edited' : lastSeen ? 'readded' : 'added',
+				type: lastType,
 				revisionId: 'current',
 				revisionIds: [],
 				when: '',
@@ -1263,8 +1278,8 @@
 	/**
 	 * Every value of the attributes that hold an HTML id (such as a block's anchor), in some blocks and what is inside them.
 	 *
-	 * @param {Object[]}                      blocks     Blocks.
-	 * @param {function(string): string[]}    anchorKeys Attribute names that hold an HTML id, for a block type. Default `anchor`.
+	 * @param {Object[]}                   blocks     Blocks.
+	 * @param {function(string): string[]} anchorKeys Attribute names that hold an HTML id, for a block type. Default `anchor`.
 	 * @return {Set<string>} Ids in use.
 	 */
 	function collectAnchors( blocks, anchorKeys ) {
@@ -1295,9 +1310,9 @@
 	 * of the copy are added to `taken`, so two copies in a row stay apart too.
 	 * The block given is not changed.
 	 *
-	 * @param {{name: string, attributes: Object, innerBlocks: Array}} block      Block, with its inner blocks.
-	 * @param {Set<string>}                                           taken      Ids already in the post. Changed.
-	 * @param {function(string): string[]}                            [anchorKeys] Attribute names that hold an HTML id, for a block type. Default `anchor`.
+	 * @param {{name: string, attributes: Object, innerBlocks: Array}} block        Block, with its inner blocks.
+	 * @param {Set<string>}                                            taken        Ids already in the post. Changed.
+	 * @param {function(string): string[]}                             [anchorKeys] Attribute names that hold an HTML id, for a block type. Default `anchor`.
 	 * @return {{name: string, attributes: Object, innerBlocks: Array}} Copy.
 	 */
 	function uniqueAnchors( block, taken, anchorKeys ) {
@@ -1366,21 +1381,21 @@
 	 * position, numbers separated by commas), `anchor` (the block's HTML anchor) and `clientId`.
 	 * Anything that is not valid is left out, so a damaged link still opens the window.
 	 *
-	 * @param {string} search Query string, with or without the leading "?".
+	 * @param {string} query Query string, with or without the leading "?".
 	 * @return {{revision: number, path: number[], anchor: string, clientId: string}|null} What to open, or null when the address is not a history link.
 	 */
-	function parseDeepLink( search ) {
-		var params = new URLSearchParams( String( search || '' ) );
-	var revisionText = String( params.get( 'axle-revision' ) || params.get( 'revision' ) || '' ).trim();
-	var revision = parseInt( revisionText, 10 );
+	function parseDeepLink( query ) {
+		var params = new URLSearchParams( String( query || '' ) );
+		if ( 'history' !== params.get( 'axle-block-restore' ) ) {
+			return null;
+		}
+
+		var revisionText = String( params.get( 'axle-revision' ) || params.get( 'revision' ) || '' ).trim();
+		var revision = parseInt( revisionText, 10 );
 		var pathText = String( params.get( 'path' ) || '' );
 		var path = /^\d{1,6}(,\d{1,6}){0,19}$/.test( pathText ) ? pathText.split( ',' ).map( Number ) : [];
 		var anchor = String( params.get( 'anchor' ) || '' ).trim().slice( 0, 200 );
 		var clientId = String( params.get( 'clientId' ) || '' );
-
-		if ( 'history' !== params.get( 'axle-block-restore' ) ) {
-			return null;
-		}
 
 		return {
 			revision: revision > 0 && String( revision ) === revisionText ? revision : 0,

@@ -4,6 +4,9 @@
  * editor's main menu and the document sidebar, and five commands to the command palette.
  * Works in the post editor and the Site Editor. In the post editor it also says when blocks
  * with text were removed since the last save, and offers them back after a save that removed some.
+ *
+ * @param {Object} wp      The WordPress script globals.
+ * @param {Object} restore window.axleBlockRestore: the restore window from components.js and its settings.
  */
 ( function ( wp, restore ) {
 	'use strict';
@@ -135,8 +138,8 @@
 				 *
 				 * Each entry is a command for `wp.commands`: name, label, icon and callback.
 				 *
-				 * @param {Object[]}    entries  Default: restore blocks, find text, show removed blocks, and (with a block selected) restore the selected block and show its history.
-				 * @param {string|null} blockId  Client ID of the selected block, or null.
+				 * @param {Object[]}    entries Default: restore blocks, find text, show removed blocks, and (with a block selected) restore the selected block and show its history.
+				 * @param {string|null} blockId Client ID of the selected block, or null.
 				 */
 				return applyFilters( 'axleBlockRestore.commands', list, state.blockId );
 			}, [ state.here, state.blockId ] );
@@ -224,7 +227,7 @@
 				unsubscribe();
 				window.clearTimeout( timeout );
 			};
-		}, [] );
+		}, [ setOpen ] );
 	}
 
 	/**
@@ -328,7 +331,7 @@
 						count
 					),
 					' ',
-					el( Button, { variant: 'link', onClick: () => onOpen( { clientId: null, view: 'removed' } ) }, _n( 'Show it', 'Show them', count, 'axle-block-restore' ) )
+					el( Button, { variant: 'link', onClick: () => onOpen( { clientId: null, view: 'removed' } ) }, _n( 'Show it', 'Show them', count, 'axle-block-restore' ) ) // eslint-disable-line @wordpress/i18n-plural-placeholder -- the number is in the sentence before; a new string would lose its translations.
 				),
 			el( Button, { variant: 'tertiary', icon: 'backup', className: 'axle-block-restore-sidebar__open', onClick: () => onOpen( { clientId: null } ) }, __( 'Restore blocks from a revision', 'axle-block-restore' ) )
 		);
