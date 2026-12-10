@@ -1112,7 +1112,7 @@
 						  ]
 				),
 				body,
-				change && change.attributes.length > 0 && el( 'p', { className: 'axle-block-restore-card__meta' }, __( 'Settings changed: ', 'axle-block-restore' ), change.attributes.map( ( name, index ) => el( Fragment, { key: name }, index > 0 && ', ', el( 'code', null, name ) ) ) ), // eslint-disable-line @wordpress/i18n-no-flanking-whitespace -- a new string would lose its translations; change it in a fix: PR.
+				change && change.attributes.length > 0 && el( 'p', { className: 'axle-block-restore-card__meta' }, __( 'Settings changed:', 'axle-block-restore' ), ' ', change.attributes.map( ( name, index ) => el( Fragment, { key: name }, index > 0 && ', ', el( 'code', null, name ) ) ) ),
 				change &&
 					change.inner &&
 					el(
