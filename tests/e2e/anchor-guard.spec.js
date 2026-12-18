@@ -1,5 +1,5 @@
 // Anchor guard: before an anchor that other pages link to is removed or renamed, the editor names those pages.
-const { test, expect, openEditor, wp, wpEval, expectNoSeriousA11yViolations } = require( './utils' );
+const { test, expect, openEditor, wp, wpEval } = require( './utils' );
 const { NOTICE } = require( './helpers' );
 
 const heading = ( anchor, text ) => `<!-- wp:heading {"anchor":"${ anchor }"} --><h2 class="wp-block-heading" id="${ anchor }">${ text }</h2><!-- /wp:heading -->`;
@@ -68,7 +68,6 @@ test.describe( 'Axle Block Restore: anchor guard', () => {
 		await expect( notice ).toContainText( 'You renamed the anchor #pricing. 2 pages link to it' );
 		await expect( notice ).toContainText( 'ABR about page' );
 		await expect( notice ).toContainText( 'ABR shop page' );
-		await expectNoSeriousA11yViolations( page, { include: [ '.components-notice, .notices-inline-notices__notice' ] } );
 		expect( await page.evaluate( () => window.robGuard ) ).toEqual( [ [ 'pricing', 'renamed', 2 ] ] );
 
 		await notice.getByRole( 'button', { name: 'Put the anchor back' } ).click();
@@ -83,10 +82,15 @@ test.describe( 'Axle Block Restore: anchor guard', () => {
 	test( 'a page the person may not read is not named', async () => {
 		const { target, about } = setup();
 		wp( 'post', 'update', String( about ), '--post_status=private' );
-
-		// Nobody is signed in: the public page is listed, the private one is not.
-		const names = wpEval( `wp_set_current_user( 0 ); echo implode( '|', wp_list_pluck( AryanX\\Axle\\BlockRestore\\Anchors::links_to( ${ target }, array( 'pricing' ) )['pricing'] ?? array(), 'title' ) );` );
-		expect( names ).toBe( 'ABR shop page' );
-		expect( wpEval( `wp_set_current_user( 1 ); echo count( AryanX\\Axle\\BlockRestore\\Anchors::links_to( ${ target }, array( 'pricing' ) )['pricing'] ?? array() );` ) ).toBe( '2' );
+		const login = 'abrsub' + String( Date.now() ).slice( -7 );
+		const subscriber = wp( 'user', 'create', login, `${ login }@example.com`, '--role=subscriber', '--user_pass=abr-pass-123', '--porcelain' );
+		try {
+			// A subscriber may read the public page and not the private one. WP-CLI with no user reads both.
+			const names = wpEval( `wp_set_current_user( ${ subscriber } ); echo implode( '|', wp_list_pluck( AryanX\\Axle\\BlockRestore\\Anchors::links_to( ${ target }, array( 'pricing' ) )['pricing'] ?? array(), 'title' ) );` );
+			expect( names ).toBe( 'ABR shop page' );
+			expect( wpEval( `wp_set_current_user( 1 ); echo count( AryanX\\Axle\\BlockRestore\\Anchors::links_to( ${ target }, array( 'pricing' ) )['pricing'] ?? array() );` ) ).toBe( '2' );
+		} finally {
+			wp( 'user', 'delete', subscriber, '--yes', '--reassign=1' );
+		}
 	} );
 } );

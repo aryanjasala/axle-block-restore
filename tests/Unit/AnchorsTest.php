@@ -19,6 +19,7 @@ final class AnchorsTest extends TestCase {
 		Functions\when( 'get_post_types' )->justReturn( array( 'post' => 'post', 'page' => 'page' ) );
 		Functions\when( 'post_type_exists' )->justReturn( true );
 		Functions\when( 'post_type_supports' )->justReturn( true );
+		Functions\when( 'get_current_user_id' )->justReturn( 5 );
 		Functions\when( 'home_url' )->justReturn( 'https://example.test' );
 		Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
 		Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );

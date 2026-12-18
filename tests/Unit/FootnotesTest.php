@@ -123,6 +123,26 @@ final class FootnotesTest extends TestCase {
 		$this->assertCount( 2, json_decode( $merged['json'], true ) );
 	}
 
+	public function test_an_empty_note_the_editor_made_takes_the_text(): void {
+		$merged = Footnotes::merge(
+			$this->notes( array( 'one' => '' ) ),
+			array(
+				array(
+					'id'      => 'one',
+					'content' => 'Old',
+				),
+				array(
+					'id'      => 'two',
+					'content' => '  ',
+				),
+			)
+		);
+
+		$this->assertSame( array( 'one' ), wp_list_pluck( $merged['added'], 'id' ) );
+		$this->assertSame( 'Old', json_decode( $merged['json'], true )[0]['content'] );
+		$this->assertCount( 1, json_decode( $merged['json'], true ) );
+	}
+
 	public function test_bring_back_saves_the_missing_notes_and_fires_the_action(): void {
 		Functions\when( 'get_post' )->justReturn( new \WP_Post( array( 'ID' => 7 ) ) );
 		Functions\when( 'post_type_supports' )->justReturn( true );

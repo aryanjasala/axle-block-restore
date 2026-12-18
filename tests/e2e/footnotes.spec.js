@@ -8,12 +8,16 @@ const PARAGRAPH = `<!-- wp:paragraph --><p>Most bakers proof overnight.<sup data
 
 // A post whose old revision has the footnote, and whose current version has neither the paragraph nor the note.
 function createPostWithFootnote() {
-	const json = JSON.stringify( [ { id: NOTE_ID, content: NOTE } ] ).replace( /'/g, "\\'" );
+	const json = JSON.stringify( [ { id: NOTE_ID, content: NOTE } ] );
+	const start = p( 'Start.' );
+	const php = ( text ) => text.replace( /\\/g, '\\\\' ).replace( /'/g, "\\'" );
 	return Number(
 		wpEval(
-			`$id = wp_insert_post( array( 'post_title' => 'ABR footnotes', 'post_status' => 'publish', 'post_content' => '${ p( 'Start.' ).replace( /'/g, "\\'" ) }' ) );
-			wp_update_post( array( 'ID' => $id, 'post_content' => '${ ( p( 'Start.' ) + '\n\n' + PARAGRAPH ).replace( /'/g, "\\'" ) }', 'meta_input' => array( 'footnotes' => '${ json }' ) ) );
-			wp_update_post( array( 'ID' => $id, 'post_content' => '${ p( 'Start.' ).replace( /'/g, "\\'" ) }', 'meta_input' => array( 'footnotes' => '[]' ) ) );
+			`$id = wp_insert_post( array( 'post_title' => 'ABR footnotes', 'post_status' => 'publish', 'post_content' => '${ php( start ) }' ) );
+			update_post_meta( $id, 'footnotes', '${ php( json ) }' );
+			wp_update_post( array( 'ID' => $id, 'post_content' => '${ php( start + '\n\n' + PARAGRAPH ) }' ) );
+			update_post_meta( $id, 'footnotes', '[]' );
+			wp_update_post( array( 'ID' => $id, 'post_content' => '${ php( start ) }' ) );
 			echo $id;`
 		)
 	);

@@ -263,7 +263,7 @@ final class Anchors implements Service {
 		$found      = array();
 		foreach ( (array) $ids as $linking_id ) {
 			$linking_id = (int) $linking_id;
-			if ( ! current_user_can( 'read_post', $linking_id ) ) {
+			if ( ! self::may_read( $linking_id ) ) {
 				continue;
 			}
 			foreach ( (array) get_post_meta( $linking_id, self::META_KEY, false ) as $value ) {
@@ -315,6 +315,16 @@ final class Anchors implements Service {
 	 */
 	public static function run_cron(): void {
 		self::run_batch();
+	}
+
+	/**
+	 * Whether the current person may read a page that links to an anchor. The shell, with no user, reads all of them.
+	 *
+	 * @param int $post_id Page.
+	 * @return bool
+	 */
+	private static function may_read( int $post_id ): bool {
+		return ( defined( 'WP_CLI' ) && WP_CLI && 0 === get_current_user_id() ) || current_user_can( 'read_post', $post_id );
 	}
 
 	/**

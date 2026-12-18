@@ -1426,7 +1426,7 @@
 	}
 
 	/**
-	 * The post's footnotes plus the ones it does not have yet. A note the post has is never changed.
+	 * The post's footnotes plus the ones it does not have yet. A note the post has is never changed, unless its text is empty.
 	 *
 	 * @param {string}   currentJson The `footnotes` meta value now: a JSON list of { id, content }.
 	 * @param {Object[]} added       Notes to bring back, each { id, content }.
@@ -1447,15 +1447,22 @@
 			} );
 		}
 
-		var have = notes.map( function ( note ) {
-			return note.id;
-		} );
 		var fresh = [];
 
 		( added || [] ).forEach( function ( note ) {
-			if ( note && 'string' === typeof note.id && have.indexOf( note.id ) === -1 ) {
-				notes.push( { id: note.id, content: String( note.content || '' ) } );
-				have.push( note.id );
+			if ( ! note || 'string' !== typeof note.id || ! String( note.content || '' ).trim() ) {
+				return;
+			}
+			// The editor adds an empty note for a footnote marker it does not know yet, so an empty one counts as missing.
+			var index = notes.findIndex( function ( have ) {
+				return have.id === note.id;
+			} );
+
+			if ( index === -1 ) {
+				notes.push( { id: note.id, content: String( note.content ) } );
+				fresh.push( note );
+			} else if ( ! String( notes[ index ].content || '' ).trim() ) {
+				notes[ index ] = { id: note.id, content: String( note.content ) };
 				fresh.push( note );
 			}
 		} );

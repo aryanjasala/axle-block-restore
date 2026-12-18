@@ -49,3 +49,11 @@ test( 'an anchor still on some block is not lost, and a block whose anchor was c
 	assert.equal( m.lostAnchors( { a: 'pricing' }, {}, { a: true } )[ 0 ].kind, 'renamed' );
 	assert.equal( m.lostAnchors( {}, { a: 'new' }, { a: true } ).length, 0 );
 } );
+
+test( 'an empty note the editor made for a marker takes the text, and a note with no text is not added', () => {
+	const current = JSON.stringify( [ { id: 'a1b2', content: '' } ] );
+	const merged = m.mergeFootnotes( current, [ { id: 'a1b2', content: 'Old text' }, { id: 'c3d4', content: '  ' } ] );
+
+	assert.deepEqual( JSON.parse( merged.json ), [ { id: 'a1b2', content: 'Old text' } ] );
+	assert.equal( merged.added.length, 1 );
+} );

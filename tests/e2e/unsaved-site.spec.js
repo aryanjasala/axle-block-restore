@@ -4,6 +4,7 @@ const { p, createPost } = require( './helpers' );
 
 const UNSAVED = 'Maria unsaved paragraph about proofing overnight.';
 const stamp = () => String( Date.now() ).slice( -7 );
+const titled = ( label ) => `${ label } ${ stamp() }`;
 
 function autosaveAs( userId, postId, text ) {
 	const content = Buffer.from( p( 'Intro about baking bread.' ) + '\n\n' + p( text ) ).toString( 'base64' );
@@ -15,13 +16,14 @@ test.describe( 'Axle Block Restore: unsaved work on the Dashboard', () => {
 	test( 'lists a colleague\'s autosave with who and when, and the link opens the restore window on it', async ( { page, rest } ) => {
 		const maria = wp( 'user', 'create', 'mariad' + stamp(), `mariad${ stamp() }@example.com`, '--role=editor', '--display_name=Maria Dashboard', '--user_pass=abr-pass-123', '--porcelain' );
 		try {
-			const postId = await createPost( rest, 'ABR dashboard unsaved' );
+			const title = titled( 'ABR dashboard unsaved' );
+			const postId = await createPost( rest, title );
 			autosaveAs( maria, postId, UNSAVED );
 
 			await page.goto( '/wp-admin/index.php' );
 			const widget = page.locator( '#axle_block_restore_unsaved' );
 			await expect( widget.getByRole( 'heading', { name: 'Unsaved work' } ) ).toBeVisible();
-			const row = widget.locator( 'li', { hasText: 'ABR dashboard unsaved' } );
+			const row = widget.locator( 'li', { hasText: title } );
 			await expect( row ).toContainText( 'Maria Dashboard' );
 			await expect( row ).toContainText( 'ago' );
 			await expectNoSeriousA11yViolations( page, { include: [ '#axle_block_restore_unsaved' ] } );
@@ -33,8 +35,9 @@ test.describe( 'Axle Block Restore: unsaved work on the Dashboard', () => {
 			const cli = JSON.parse( wp( 'axle-block-restore', 'unsaved', '--format=json' ) );
 			expect( cli.map( ( item ) => Number( item.post_id ) ) ).toContain( postId );
 
-			await row.getByRole( 'link', { name: 'ABR dashboard unsaved' } ).click();
-			await page.waitForFunction( () => window.wp && window.wp.data && window.wp.data.select( 'core/editor' ).getCurrentPostId() );
+			await row.getByRole( 'link', { name: title } ).click();
+			await page.waitForURL( /post\.php\?post=\d+&action=edit/ );
+			await page.waitForFunction( () => window.wp && window.wp.data && window.wp.data.select( 'core/editor' ) && window.wp.data.select( 'core/editor' ).getCurrentPostId() );
 			const modal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision)$/ } );
 			await expect( modal ).toBeVisible();
 			await expect( modal.getByRole( 'group', { name: 'Unsaved work from other people' } ) ).toBeVisible();
@@ -48,7 +51,7 @@ test.describe( 'Axle Block Restore: unsaved work on the Dashboard', () => {
 		const contributor = wp( 'user', 'create', login, `${ login }@example.com`, '--role=contributor', '--user_pass=abr-pass-123', '--porcelain' );
 		const maria = wp( 'user', 'create', 'mariae' + stamp(), `mariae${ stamp() }@example.com`, '--role=editor', '--display_name=Maria Secret', '--user_pass=abr-pass-123', '--porcelain' );
 		try {
-			const postId = await createPost( rest, 'ABR secret title' );
+			const postId = await createPost( rest, 'ABR secret title ' + stamp() );
 			autosaveAs( maria, postId, UNSAVED );
 
 			const { context, page } = await logInAs( browser, login, 'abr-pass-123' );
@@ -62,7 +65,9 @@ test.describe( 'Axle Block Restore: unsaved work on the Dashboard', () => {
 				await context.close();
 			}
 			expect( wpEval( `wp_set_current_user( ${ contributor } ); echo count( AryanX\\Axle\\BlockRestore\\Unsaved::find() );` ) ).toBe( '0' );
-			expect( wpEval( `wp_set_current_user( 1 ); echo count( AryanX\\Axle\\BlockRestore\\Unsaved::find( 0, true ) );` ) ).toBe( '0' );
+			// The admin's own list holds the admin's work only: Maria's post is not in it.
+			const own = JSON.parse( wpEval( `wp_set_current_user( 1 ); echo wp_json_encode( wp_list_pluck( AryanX\\Axle\\BlockRestore\\Unsaved::find( 0, true ), 'post_id' ) );` ) );
+			expect( own ).not.toContain( postId );
 		} finally {
 			wp( 'user', 'delete', maria, '--yes', '--reassign=1' );
 			wp( 'user', 'delete', contributor, '--yes', '--reassign=1' );

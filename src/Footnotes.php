@@ -173,7 +173,7 @@ final class Footnotes implements Service {
 	}
 
 	/**
-	 * The current notes plus the ones in `$added` that the post does not have yet. Notes the post has are never changed.
+	 * The current notes plus the ones in `$added` that the post does not have yet. A note the post has is never changed, unless its text is empty.
 	 *
 	 * @param string                                     $current Meta value now.
 	 * @param array<int,array{id:string,content:string}> $added   Notes to add.
@@ -181,13 +181,19 @@ final class Footnotes implements Service {
 	 */
 	public static function merge( string $current, array $added ): array {
 		$notes = self::parse( $current );
-		$have  = wp_list_pluck( $notes, 'id' );
 		$new   = array();
 		foreach ( $added as $note ) {
-			if ( ! in_array( $note['id'], $have, true ) ) {
+			if ( '' === trim( $note['content'] ) ) {
+				continue;
+			}
+			// The editor adds an empty note for a marker it does not know yet, so an empty one counts as missing.
+			$at = array_search( $note['id'], array_column( $notes, 'id' ), true );
+			if ( false === $at ) {
 				$notes[] = $note;
-				$have[]  = $note['id'];
 				$new[]   = $note;
+			} elseif ( '' === trim( $notes[ $at ]['content'] ) ) {
+				$notes[ $at ] = $note;
+				$new[]        = $note;
 			}
 		}
 
