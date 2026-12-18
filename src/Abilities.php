@@ -239,6 +239,73 @@ final class Abilities implements Service {
 			$found,
 			array( $this->revisions, 'find_text' )
 		);
+
+		$this->ability(
+			'list-unsaved-work',
+			__( 'List my unsaved work', 'axle-block-restore' ),
+			__( 'Posts where the current person has an autosave newer than the last save, newest first. Only their own work, on posts they may edit. Read-only.', 'axle-block-restore' ),
+			array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'limit' => array(
+						'type'    => 'integer',
+						'minimum' => 1,
+						'maximum' => 100,
+						'default' => 20,
+					),
+				),
+				'additionalProperties' => false,
+			),
+			array(
+				'type'  => 'array',
+				'items' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'post_id'     => array( 'type' => 'integer' ),
+						'title'       => array( 'type' => 'string' ),
+						'post_type'   => array( 'type' => 'string' ),
+						'autosave_id' => array( 'type' => 'integer' ),
+						'date_gmt'    => array( 'type' => 'string' ),
+					),
+				),
+			),
+			array( $this, 'list_unsaved' ),
+			array( $this, 'can_list_unsaved' )
+		);
+
+		$this->ability(
+			'list-anchor-links',
+			__( 'List pages that link to an anchor', 'axle-block-restore' ),
+			__( 'Pages that link to anchors of a post, such as /about/#team, by anchor. With no anchor named, every anchor something links to. Read-only.', 'axle-block-restore' ),
+			array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'post_id' => $post_id,
+					'anchor'  => array(
+						'type'        => 'string',
+						'description' => __( 'One anchor, without the #.', 'axle-block-restore' ),
+					),
+				),
+				'required'             => array( 'post_id' ),
+				'additionalProperties' => false,
+			),
+			array(
+				'type'                 => 'object',
+				'additionalProperties' => array(
+					'type'  => 'array',
+					'items' => array(
+						'type'       => 'object',
+						'properties' => array(
+							'id'    => array( 'type' => 'integer' ),
+							'title' => array( 'type' => 'string' ),
+							'link'  => array( 'type' => 'string' ),
+							'self'  => array( 'type' => 'boolean' ),
+						),
+					),
+				),
+			),
+			array( $this, 'list_anchor_links' )
+		);
 	}
 
 	/**
@@ -255,6 +322,62 @@ final class Abilities implements Service {
 	}
 
 	/**
+	 * Permission for the unsaved work list: anybody who can edit posts. The list holds only their own work on posts they may edit.
+	 *
+	 * @return bool
+	 */
+	public function can_list_unsaved(): bool {
+		return current_user_can( 'edit_posts' );
+	}
+
+	/**
+	 * Execute callback of `list-unsaved-work`. Leaves other people's autosaves out, as the other abilities do.
+	 *
+	 * @param array|null $input Ability input.
+	 * @return array[]
+	 */
+	public function list_unsaved( $input = null ): array {
+		return array_map(
+			static function ( array $item ): array {
+				return array(
+					'post_id'     => $item['post_id'],
+					'title'       => $item['title'],
+					'post_type'   => $item['post_type'],
+					'autosave_id' => $item['autosave_id'],
+					'date_gmt'    => $item['date_gmt'],
+				);
+			},
+			Unsaved::find( (int) ( ( (array) $input )['limit'] ?? 20 ), true )
+		);
+	}
+
+	/**
+	 * Execute callback of `list-anchor-links`.
+	 *
+	 * @param array|null $input Ability input.
+	 * @return array
+	 */
+	public function list_anchor_links( $input = null ): array {
+		$input = (array) $input;
+		$found = Anchors::links_to( (int) $input['post_id'], isset( $input['anchor'] ) ? array( (string) $input['anchor'] ) : array() );
+		foreach ( $found as $anchor => $pages ) {
+			$found[ $anchor ] = array_map(
+				static function ( array $page ): array {
+					return array(
+						'id'    => $page['id'],
+						'title' => $page['title'],
+						'link'  => $page['link'],
+						'self'  => $page['self'],
+					);
+				},
+				$pages
+			);
+		}
+
+		return $found;
+	}
+
+	/**
 	 * Registers one ability in the Axle Block Restore category.
 	 *
 	 * @param string   $name        Name without the namespace.
@@ -263,8 +386,9 @@ final class Abilities implements Service {
 	 * @param array    $input       Input schema.
 	 * @param array    $output      Output schema.
 	 * @param callable $execute     Execute callback. It only reads.
+	 * @param callable $permission  Permission callback. Default: editing the post the input names.
 	 */
-	private function ability( string $name, string $label, string $description, array $input, array $output, callable $execute ): void {
+	private function ability( string $name, string $label, string $description, array $input, array $output, callable $execute, ?callable $permission = null ): void {
 		wp_register_ability(
 			self::CATEGORY . '/' . $name,
 			array(
@@ -274,7 +398,7 @@ final class Abilities implements Service {
 				'input_schema'        => $input,
 				'output_schema'       => $output,
 				'execute_callback'    => $execute,
-				'permission_callback' => array( $this, 'can_edit' ),
+				'permission_callback' => $permission ?? array( $this, 'can_edit' ),
 				'meta'                => array(
 					'annotations'  => array(
 						'readonly'    => true,

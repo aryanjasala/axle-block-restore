@@ -51,6 +51,9 @@ WordPress revisions are all or nothing. If someone deleted a paragraph last week
 - **Insert below as a copy** next to every restore, so you can compare the old version with the current block before you choose. The copy gets new IDs and never repeats an anchor
 - After a restore a notice offers **Undo**, and for a copy also **Compare**, which scrolls to the new block
 - **Unsaved work from other people**: a colleague's autosave appears in the window with its age, for people who may edit other people's posts. Any block in it can be restored or inserted as a copy
+- **Footnotes come back with their paragraph**: restoring a block that has footnotes also brings the note text, which lives in the post's meta, and never changes a note the post already has
+- **Unsaved work, site-wide**: a Dashboard widget, a REST route and `wp axle-block-restore unsaved` list every post with an autosave newer than its last save, with who and how long ago, and a link that opens the restore window on it
+- **Anchor guard**: when you remove or rename an anchor that other pages link to, the editor names those pages before you save, and offers the anchor back
 - **A link that opens a block's history** (`post.php?post=12&action=edit&axle-block-restore=history&revision=345&path=2`) for other plugins to use
 - The window's title follows the tab, and **Preview** comes first in every entry. Copies never share a Note thread with the original
 - Command palette: Restore blocks from a revision, Restore selected block from a revision, Show history of selected block, Find text in old revisions, Show removed blocks
@@ -115,11 +118,14 @@ src/
 ├── Abilities.php         read-only abilities for agents
 ├── BlockRevisions.php    finds blocks in revisions and puts one back, for WP-CLI and the abilities
 ├── Autosaves.php         other people's autosaves: who may see them, the list route
+├── Footnotes.php         footnotes that come back with a restored block
+├── Unsaved.php           unsaved work across the site: widget and route
+├── Anchors.php           the anchor link index and its route
 ├── DeepLink.php          renames revision to axle-revision on history links
 ├── Request.php           reads the history link's query arguments
 ├── Timeline.php          the history of one block, in PHP
 ├── Cli/Command.php       wp axle-block-restore
-├── Health/Revisions.php  Site Health test
+├── Health/               Site Health tests
 ├── Editor/Assets.php     loads the editor scripts
 └── Rest/                 author name on revisions, search of posts to copy from
 assets/

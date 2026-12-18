@@ -225,12 +225,33 @@ Restoring only the content or only the styling is an editor feature: the saved m
 | `wp axle-block-restore find-text <post> <text> [--revisions=20]` | Blocks in old revisions that contain the text, and whether each is still in the post |
 | `wp axle-block-restore history <post> <path> [--revisions=100]` | Every version of the block at `path` in the post as it is now |
 | `wp axle-block-restore restore <post> <revision> <path> [--mode=insert\|replace] [--position=<n>] [--target-path=<path>] [--force]` | Puts one block from a revision back. Saves the post, so it can be undone |
+| `wp axle-block-restore unsaved [--limit=20]` | Posts with an autosave newer than the last save. Without `--user` it sees every autosave |
+| `wp axle-block-restore anchors <post> [--anchor=<anchor>]` | Pages that link to anchors of a post |
+| `wp axle-block-restore anchors-index` | Builds the index of anchor links for every post, in batches |
 
 Without `--user`, `restore` saves the rest of the post as it is, embeds and scripts included: WP-CLI turns WordPress's HTML filter (kses) off when no user is given. With `--user`, that person's rights apply, as in the editor: for someone without `unfiltered_html`, WordPress filters the whole post, not only the restored block.
+
+## Footnotes
+
+A footnote in a paragraph is only a marker (`<sup data-fn="...">`). The text of the note lives in the post's `footnotes` meta, as JSON. When a block with footnotes is restored, inserted as a copy or copied from another post, the editor reads the notes from the revision it came from (`GET /axle-block-restore/v1/footnotes/<post>?revision=<id>&ids[]=...`) and adds the ones the post does not have. A note the post already has is never changed. It is one more edit in the editor, saved when the post is updated, and a snackbar says how many notes came back. `wp axle-block-restore restore` does the same on the server. Restoring only the styling of a block brings no content, so no notes. Off for post types that do not support footnotes.
+
+## Unsaved work, site-wide
+
+WordPress keeps an autosave for each person who edits a post, and shows it only when that post is opened. The **Unsaved work** widget on the Dashboard, `GET /axle-block-restore/v1/unsaved`, `wp axle-block-restore unsaved` and the `list-unsaved-work` ability list posts that have an autosave newer than the post's last save, newest first, with who and how long ago. The link opens the post with the restore window on that autosave.
+
+A person always sees their own unsaved work on posts they can edit. Other people's autosaves need the same capability the restore window asks for (`axle_block_restore_autosaves_capability`). Everyone else gets no name, no title and no count. Only autosaves from the last 30 days are read (`axle_block_restore_unsaved_days`), 200 at a time (`axle_block_restore_unsaved_scan`). The ability returns the person's own work only, as the other abilities leave other people's autosaves out.
+
+## Anchor guard
+
+Removing or renaming a block's anchor leaves every link that ends in `#pricing` jumping to the top of the page. In the post editor the plugin remembers the anchors the post had when it loaded or was last saved. When one is gone and other pages link to it, a notice names those pages (up to five) and offers **Put the anchor back** when the block is still there, or **Show removed blocks** when it is not. The notice goes when the anchor is back, and after a save.
+
+The pages come from an index, not a scan: when a post is saved, each link in it that ends in an anchor and points at a page of this site is stored as a meta row on that post, `_axle_block_restore_anchor_link`, with the value `<target post ID>#<anchor>`. A link with no address (`#team`) points at the post itself. The first index of an existing site is built in the background by WP-Cron, 50 posts at a time, or at once with `wp axle-block-restore anchors-index`. `GET /axle-block-restore/v1/anchors/<post>?anchors[]=pricing` answers from it. It needs `edit_post` on the post, and lists only pages the person may read.
 
 ## Site Health
 
 Tools > Site Health has a test, **Revisions for Axle Block Restore**. It is recommended when a post type that has the plugin keeps no revisions (named by its label, such as Patterns) (`WP_POST_REVISIONS` set to 0 or false, or a `wp_revisions_to_keep` filter), because there is then nothing to restore from.
+
+A second test, **Anchor links for Axle Block Restore**, is recommended while the first index of anchor links is not complete, which happens when WP-Cron does not run.
 
 ## The states of the window
 
@@ -274,6 +295,24 @@ PHP:
 | `axle_block_restore_autosaves` | filter | `( array $items, int $post_id )`. The list the editor shows, after the capability check. Each item has `id`, `author_id`, `author`, `date_gmt` and `content` |
 | `axle_block_restore_autosaves_listed` | action | `( int $post_id, array $items )`. Autosaves of other people were listed for the current person |
 | `axle_block_restore_history_read` | action | `( int $post_id, int[] $path, array $history )`. The history of a block was read through the ability or WP-CLI |
+| `axle_block_restore_footnotes_enabled` | filter | `( bool $enabled, string $post_type )`. Whether restoring a block brings back its footnotes. Default true when the post type supports `footnotes` |
+| `axle_block_restore_footnotes` | filter | `( array $notes, string[] $ids, int $post_id, int $revision_id )`. The footnotes (`id`, `content`) read from the revision for a restored block, before they are merged into the post |
+| `axle_block_restore_footnotes_restored` | action | `( int $post_id, array $added, int $revision_id )`. After `wp axle-block-restore restore` saved footnotes into a post. The editor fires `axleBlockRestore.footnotesRestored` instead |
+| `axle_block_restore_unsaved_widget` | filter | `( bool $show )`. Whether the Dashboard has the Unsaved work widget. Default true for people who can edit posts |
+| `axle_block_restore_unsaved_limit` | filter | `( int $limit )`. Most posts the unsaved work list shows. Default 20 |
+| `axle_block_restore_unsaved_days` | filter | `( int $days )`. How many days back an autosave counts as unsaved work. Default 30 |
+| `axle_block_restore_unsaved_scan` | filter | `( int $scan )`. How many autosaves one lookup reads before it checks who may see them. Default 200 |
+| `axle_block_restore_unsaved_empty_message` | filter | `( string $message )`. The line the widget shows when nothing is waiting |
+| `axle_block_restore_unsaved` | filter | `( array $items, bool $own_only )`. The list, after the permission checks. Each item: `post_id`, `title`, `post_type`, `autosave_id`, `author_id`, `author`, `own`, `date_gmt`, `link` |
+| `axle_block_restore_unsaved_listed` | action | `( array $items, bool $own_only )`. After the list was read for the current person |
+| `axle_block_restore_anchor_guard_enabled` | filter | `( bool $enabled, string $post_type )`. Whether the anchor guard works for a post type: the link index and the warning. Default true for every post type that has Axle Block Restore |
+| `axle_block_restore_anchor_max_links` | filter | `( int $max )`. Most anchor links indexed for one post. Default 200 |
+| `axle_block_restore_anchor_scan` | filter | `( int $max )`. Most pages read for one question about anchors. Default 200 |
+| `axle_block_restore_anchor_links_limit` | filter | `( int $max )`. Most pages listed for one anchor. Default 20 |
+| `axle_block_restore_anchor_batch` | filter | `( int $size )`. Posts per indexing batch. Default 50 |
+| `axle_block_restore_anchor_links` | filter | `( array $found, int $post_id, array $anchors )`. Pages that link to anchors of a post, by anchor, after the permission checks. Each page: `id`, `title`, `link`, `edit`, `self` |
+| `axle_block_restore_anchors_checked` | action | `( int $post_id, array $found )`. After the pages that link to a post's anchors were looked up |
+| `axle_block_restore_anchors_indexed` | action | `( int $post_id, string[] $links )`. After the anchor links of a post were indexed. Each link is `<target post ID>#<anchor>` |
 | `axle_block_restore_max_revisions` | filter | `( int $max )`. Most revisions the find abilities and commands look through. Default 50 |
 | `axle_block_restore_restored` | action | `( int $post_id, array $block, int $revision_id, string $mode )`. A block was saved back with `wp axle-block-restore restore` |
 
@@ -309,6 +348,12 @@ JavaScript, through `wp.hooks`:
 | `axleBlockRestore.commands` | filter | `( Object[] commands, string\|null blockId )`. Command palette entries, each `{ name, label, icon, callback }`. Add, change or remove entries |
 | `axleBlockRestore.opened` | action | `( { clientId, postType, postId, focusSearch, view } )`. The window opened. `view` is `revisions`, `history`, `removed` or `other`. `clientId` is null for the whole post, template, part or pattern. Template and part IDs look like `theme//slug` |
 | `axleBlockRestore.restored` | action | `( { mode, block, revisionId, postId, postType } )`. A block came back. `mode` is `replace`, `content`, `style`, `insert-after`, `replace-at`, `insert-at`, `insert-below`, `inner-replace`, `inner-insert`, `inner-insert-below`, `removed-place`, `removed-end`, `removed-below`, `other-post-below` or `other-post-end`. A block removed since the last save comes back as `removed-place`, `removed-end` or `removed-below` with `revisionId` `last-save`. For the last two the details also have `sourcePostId` and `sourcePostType`, and `revisionId` is a revision of that post or `current` |
+| `axleBlockRestore.footnotesEnabled` | filter | `( boolean enabled, Object block )`. Whether restoring a block brings back its footnotes. Default true |
+| `axleBlockRestore.footnotesMessage` | filter | `( string message, Object[] notes )`. The notice after footnotes came back |
+| `axleBlockRestore.footnotesRestored` | action | `( { notes, block, revisionId } )`. After the footnotes of a restored block were added to the post |
+| `axleBlockRestore.anchorGuardEnabled` | filter | `( boolean enabled )`. Whether the editor warns about removed or renamed anchors that other pages link to. Default true |
+| `axleBlockRestore.anchorGuardMessage` | filter | `( string message, Object lost, Object[] pages )`. The warning. `lost` has `anchor`, `kind` (`renamed` or `removed`), `clientId` and `newAnchor` |
+| `axleBlockRestore.anchorLinksFound` | action | `( { anchor, pages, postId } )`. After the editor warned about an anchor |
 
 ```js
 // No restoring for reusable blocks, and log every restore.
@@ -348,6 +393,8 @@ In the editor the plugin guesses which old block matches which current one. An a
 | `axle-block-restore/block-history` | Read-only. Every version the block at `path` (in the post as it is now) had in the newest `revisions` revisions (default 100, up to 200), newest first: type (`first`, `added`, `edited`, `removed`, `readded`), `revision_id`, `date`, `author`, `autosave`, the text and the text before, whether the text changed, the settings that changed, and how many saves kept that version. An entry with `current` true is what the post has now when it is newer than the newest revision |
 | `axle-block-restore/find-deleted` | Read-only. Blocks whose text is in an old revision but not in the post, each with its `revision_id` and `path`, which `wp axle-block-restore restore` takes |
 | `axle-block-restore/find-text` | Read-only. Blocks in old revisions containing `text`, and whether each is still in the post |
+| `axle-block-restore/list-unsaved-work` | Read-only. Posts where the current person has an autosave newer than the last save. Their own work only, on posts they may edit |
+| `axle-block-restore/list-anchor-links` | Read-only. Pages that link to anchors of `post_id`, by anchor. Needs `edit_post` on the post. Pages the person may not read are left out |
 
 All four need `edit_post` on that post, in a post type that has Axle Block Restore, and the capability the editor asks for (`axle_block_restore_capability`), so narrowing that filter narrows the abilities too. A revision is only read through its parent post, and other people's autosaves are never read. The find abilities look through 20 revisions by default, 50 at most (`axle_block_restore_max_revisions`).
 
@@ -357,7 +404,7 @@ Revisions are fetched 50 at a time from `/wp/v2/<rest base>/<id>/revisions` with
 
 Template and template part revisions come from core's templates controller, so each one has `id` set to the template's ID (`theme//slug`), its own ID in `wp_id`, and its time in `modified`, in the site's time zone. The window reads those.
 
-The plugin adds two read-only routes and one read-only field to revision responses. `/axle-block-restore/v1/posts` is described under Copying a block from another post. `/axle-block-restore/v1/autosaves/<post>` lists the autosaves other people left on a post, as revision-shaped items (`id`, `author_id`, `date_gmt`, `slug`, `content.raw`, `axle_block_restore_author`), newest first. It answers 403 unless the person may edit that post and other people's posts of its type.
+The plugin adds five read-only routes and one read-only field to revision responses. `/axle-block-restore/v1/posts` is described under Copying a block from another post. `/axle-block-restore/v1/autosaves/<post>` lists the autosaves other people left on a post, as revision-shaped items (`id`, `author_id`, `date_gmt`, `slug`, `content.raw`, `axle_block_restore_author`), newest first. It answers 403 unless the person may edit that post and other people's posts of its type. `/axle-block-restore/v1/footnotes/<post>`, `/axle-block-restore/v1/unsaved` and `/axle-block-restore/v1/anchors/<post>` are described under Footnotes, Unsaved work and Anchor guard. The first and the last answer 403 unless the person may edit that post.
 
 | Field | Value |
 | --- | --- |
@@ -365,4 +412,4 @@ The plugin adds two read-only routes and one read-only field to revision respons
 
 ## Data
 
-Nothing is stored. Restores are normal editor changes, saved when the post is updated.
+Restores are normal editor changes, saved when the post is updated. The only thing the plugin stores is the index of anchor links: one `_axle_block_restore_anchor_link` meta row per link on the linking post, two options (`axle_block_restore_anchors_indexed`, `axle_block_restore_anchors_cursor`) and one WP-Cron event (`axle_block_restore_index_anchors`) while the first index is built. Deleting the plugin removes all of it, on every site of a network. The index holds post IDs and anchor names, no personal data.

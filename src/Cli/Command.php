@@ -7,7 +7,9 @@
 
 namespace AryanX\Axle\BlockRestore\Cli;
 
+use AryanX\Axle\BlockRestore\Anchors;
 use AryanX\Axle\BlockRestore\BlockRevisions;
+use AryanX\Axle\BlockRestore\Unsaved;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -334,13 +336,134 @@ final class Command {
 
 		\WP_CLI::success(
 			sprintf(
-				'Put %1$s back into post %2$d (%3$s, new revision %4$d).',
+				'Put %1$s back into post %2$d (%3$s, new revision %4$d%5$s).',
 				$result['name'],
 				$result['post_id'],
 				$result['mode'],
-				$result['revision_id']
+				$result['revision_id'],
+				$result['footnotes'] ? sprintf( ', %d footnotes brought back', $result['footnotes'] ) : ''
 			)
 		);
+	}
+
+	/**
+	 * Lists posts with unsaved work: an autosave newer than the post's last save.
+	 *
+	 * Without --user, WP-CLI sees every autosave. With --user, only what that
+	 * person may see: their own, and other people's when they may edit other
+	 * people's posts.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--limit=<number>]
+	 * : How many posts to list at most. The site's limit applies too.
+	 * ---
+	 * default: 20
+	 * ---
+	 *
+	 * [--format=<format>]
+	 * : Output format.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 *   - count
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-block-restore unsaved
+	 *     wp axle-block-restore unsaved --user=maria --format=json
+	 *
+	 * @param string[]             $args       Positional arguments.
+	 * @param array<string,string> $assoc_args Flags.
+	 */
+	public function unsaved( $args, $assoc_args ): void {
+		unset( $args );
+		$this->print_items( Unsaved::find( (int) ( $assoc_args['limit'] ?? 20 ) ), array( 'post_id', 'title', 'author', 'date_gmt', 'autosave_id' ), $assoc_args );
+	}
+
+	/**
+	 * Lists the pages that link to anchors of a post.
+	 *
+	 * Reads the index of links, which is kept when posts are saved. Run
+	 * `anchors-index` first on a site that had many posts before the plugin.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <post>
+	 * : Post ID that holds the anchors.
+	 *
+	 * [--anchor=<anchor>]
+	 * : Only this anchor, without the #.
+	 *
+	 * [--format=<format>]
+	 * : Output format.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 *   - count
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-block-restore anchors 42
+	 *     wp axle-block-restore anchors 42 --anchor=pricing --format=json
+	 *
+	 * @param string[]             $args       Positional arguments.
+	 * @param array<string,string> $assoc_args Flags.
+	 */
+	public function anchors( $args, $assoc_args ): void {
+		$only  = isset( $assoc_args['anchor'] ) ? array( (string) $assoc_args['anchor'] ) : array();
+		$items = array();
+		foreach ( Anchors::links_to( $this->post_id( $args[0] ), $only ) as $anchor => $pages ) {
+			foreach ( $pages as $page ) {
+				$items[] = array(
+					'anchor'  => (string) $anchor,
+					'page_id' => $page['id'],
+					'title'   => $page['title'],
+					'self'    => $page['self'],
+					'link'    => $page['link'],
+				);
+			}
+		}
+		$this->print_items( $items, array( 'anchor', 'page_id', 'title', 'self', 'link' ), $assoc_args );
+	}
+
+	/**
+	 * Builds the index of links that end in an anchor, for every post, in batches.
+	 *
+	 * New and saved posts are indexed on their own. This is for the posts that
+	 * were there before, and runs in the background on its own if not run here.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-block-restore anchors-index
+	 *
+	 * @subcommand anchors-index
+	 *
+	 * @param string[]             $args       Positional arguments.
+	 * @param array<string,string> $assoc_args Flags.
+	 */
+	public function anchors_index( $args, $assoc_args ): void {
+		unset( $args, $assoc_args );
+		delete_option( Anchors::OPTION_AFTER );
+		delete_option( Anchors::OPTION_DONE );
+		$total = 0;
+		do {
+			$count  = Anchors::run_batch();
+			$total += $count;
+		} while ( ! Anchors::is_indexed() );
+		wp_clear_scheduled_hook( Anchors::CRON_EVENT );
+
+		\WP_CLI::success( sprintf( 'Indexed the links of %d posts.', $total ) );
 	}
 
 	/**

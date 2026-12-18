@@ -1,0 +1,157 @@
+<?php
+/**
+ * Tests for the site-wide list of unsaved work: who sees which autosave.
+ *
+ * @package AryanX\Axle\BlockRestore
+ */
+
+namespace AryanX\Axle\BlockRestore\Tests\Unit;
+
+use AryanX\Axle\BlockRestore\Unsaved;
+use Brain\Monkey\Actions;
+use Brain\Monkey\Filters;
+use Brain\Monkey\Functions;
+
+final class UnsavedTest extends TestCase {
+
+	/**
+	 * Rows the fake database returns.
+	 *
+	 * @var object[]
+	 */
+	private $rows = array();
+
+	protected function setUp(): void {
+		parent::setUp();
+		$this->rows = array();
+		$rows       = &$this->rows;
+		$GLOBALS['wpdb'] = new class( $rows ) {
+			public $posts = 'wp_posts';
+			private $rows;
+			public $query = '';
+			public function __construct( &$rows ) {
+				$this->rows = &$rows;
+			}
+			public function prepare( $query, ...$args ) {
+				$this->query = vsprintf( str_replace( '%s', "'%s'", $query ), $args );
+				return $this->query;
+			}
+			public function get_results( $query ) {
+				return $this->rows;
+			}
+		};
+		Functions\when( 'get_post_types' )->justReturn( array( 'post' => 'post' ) );
+		Functions\when( 'post_type_exists' )->justReturn( true );
+		Functions\when( 'post_type_supports' )->justReturn( true );
+		Functions\when( 'get_current_user_id' )->justReturn( 5 );
+		Functions\when( 'get_post_type_object' )->justReturn( (object) array( 'cap' => (object) array( 'edit_posts' => 'edit_posts', 'edit_others_posts' => 'edit_others_posts' ) ) );
+		Functions\when( 'get_post' )->alias(
+			static function ( $id ) {
+				return new \WP_Post( array( 'ID' => $id, 'post_type' => 'post' ) );
+			}
+		);
+		Functions\when( 'get_userdata' )->alias(
+			static function ( $id ) {
+				return (object) array( 'display_name' => 'User ' . $id );
+			}
+		);
+		Functions\when( 'get_the_title' )->alias(
+			static function ( $post ) {
+				return 'Post ' . $post->ID;
+			}
+		);
+		Functions\when( 'get_edit_post_link' )->alias(
+			static function ( $id ) {
+				return 'https://example.test/wp-admin/post.php?post=' . $id . '&action=edit';
+			}
+		);
+		Functions\when( 'add_query_arg' )->alias(
+			static function ( $args, $url ) {
+				return $url . '&' . http_build_query( $args );
+			}
+		);
+	}
+
+	private function row( int $id, int $parent, int $author, string $when = '2026-12-01 10:00:00' ): object {
+		return (object) array(
+			'ID'                => $id,
+			'post_parent'       => $parent,
+			'post_author'       => $author,
+			'post_date_gmt'     => $when,
+			'post_modified_gmt' => $when,
+		);
+	}
+
+	private function user_can( array $caps ): void {
+		Functions\when( 'current_user_can' )->alias(
+			static function ( $cap ) use ( $caps ) {
+				return in_array( $cap, $caps, true );
+			}
+		);
+	}
+
+	public function test_a_person_sees_their_own_unsaved_work_on_posts_they_may_edit(): void {
+		$this->rows = array( $this->row( 100, 7, 5 ) );
+		$this->user_can( array( 'edit_posts', 'edit_post' ) );
+
+		$items = Unsaved::find();
+
+		$this->assertCount( 1, $items );
+		$this->assertTrue( $items[0]['own'] );
+		$this->assertSame( 'Post 7', $items[0]['title'] );
+		$this->assertStringContainsString( 'axle-block-restore=history&revision=100', $items[0]['link'] );
+	}
+
+	public function test_somebody_elses_autosave_needs_the_capability_for_other_peoples_autosaves(): void {
+		$this->rows = array( $this->row( 100, 7, 9 ) );
+		$this->user_can( array( 'edit_posts', 'edit_post' ) );
+
+		$this->assertSame( array(), Unsaved::find() );
+
+		$this->user_can( array( 'edit_posts', 'edit_post', 'edit_others_posts' ) );
+		$items = Unsaved::find();
+
+		$this->assertCount( 1, $items );
+		$this->assertFalse( $items[0]['own'] );
+		$this->assertSame( 'User 9', $items[0]['author'] );
+	}
+
+	public function test_a_post_the_person_cannot_edit_is_not_named(): void {
+		$this->rows = array( $this->row( 100, 7, 5 ) );
+		$this->user_can( array( 'edit_posts' ) );
+
+		$this->assertSame( array(), Unsaved::find() );
+	}
+
+	public function test_the_ability_asks_for_own_work_only(): void {
+		$this->rows = array( $this->row( 100, 7, 9 ), $this->row( 101, 8, 5 ) );
+		$this->user_can( array( 'edit_posts', 'edit_post', 'edit_others_posts' ) );
+
+		$items = Unsaved::find( 0, true );
+
+		$this->assertCount( 1, $items );
+		$this->assertSame( 8, $items[0]['post_id'] );
+	}
+
+	public function test_the_list_stops_at_the_limit(): void {
+		$this->rows = array( $this->row( 100, 7, 5 ), $this->row( 101, 8, 5 ), $this->row( 102, 9, 5 ) );
+		$this->user_can( array( 'edit_posts', 'edit_post' ) );
+
+		$this->assertCount( 2, Unsaved::find( 2 ) );
+	}
+
+	public function test_a_filter_sets_the_limit_and_the_days_and_the_list_filter_runs_after_the_checks(): void {
+		$this->rows = array( $this->row( 100, 7, 5 ), $this->row( 101, 8, 5 ) );
+		$this->user_can( array( 'edit_posts', 'edit_post' ) );
+		Filters\expectApplied( 'axle_block_restore_unsaved_limit' )->once()->andReturn( 1 );
+		Filters\expectApplied( 'axle_block_restore_unsaved_days' )->once()->andReturn( 7 );
+		Filters\expectApplied( 'axle_block_restore_unsaved' )->once()->andReturnUsing(
+			static function ( $items ) {
+				return $items;
+			}
+		);
+		Actions\expectDone( 'axle_block_restore_unsaved_listed' )->once();
+
+		$this->assertCount( 1, Unsaved::find() );
+	}
+}
