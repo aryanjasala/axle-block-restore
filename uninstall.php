@@ -1,0 +1,41 @@
+<?php
+/**
+ * Removes what Axle Block Restore stored: the anchor link index and its markers, on every site.
+ *
+ * @package AryanX\Axle\BlockRestore
+ */
+
+defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
+
+/**
+ * Removes the anchor link index rows, the indexing markers and the indexing event from the current site.
+ */
+function axle_block_restore_uninstall_site(): void {
+	delete_post_meta_by_key( '_axle_block_restore_anchor_link' );
+	delete_option( 'axle_block_restore_anchors_indexed' );
+	delete_option( 'axle_block_restore_anchors_cursor' );
+	wp_clear_scheduled_hook( 'axle_block_restore_index_anchors' );
+}
+
+if ( is_multisite() ) {
+	$axle_block_restore_offset = 0;
+	do {
+		$axle_block_restore_sites = get_sites(
+			array(
+				'fields' => 'ids',
+				'number' => 100,
+				'offset' => $axle_block_restore_offset,
+			)
+		);
+
+		foreach ( $axle_block_restore_sites as $axle_block_restore_site ) {
+			switch_to_blog( $axle_block_restore_site );
+			axle_block_restore_uninstall_site();
+			restore_current_blog();
+		}
+
+		$axle_block_restore_offset += 100;
+	} while ( $axle_block_restore_sites );
+} else {
+	axle_block_restore_uninstall_site();
+}

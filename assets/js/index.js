@@ -25,6 +25,7 @@
 	// The Summary panel of the document sidebar. In wp.editor from WordPress 6.6, in wp.editPost before.
 	const PluginPostStatusInfo = ( wp.editor && wp.editor.PluginPostStatusInfo ) || ( wp.editPost && wp.editPost.PluginPostStatusInfo );
 	const REMOVED_NOTICE = 'axle-block-restore-removed-on-save';
+	const ANCHOR_NOTICE = 'axle-block-restore-anchor-';
 	// The save the notice was last worked out for. The component can mount again while the editor settles, and must not show it twice.
 	let noticedSave = 0;
 	// The command palette arrived in WordPress 6.3. Without it only the menu entries exist.
@@ -310,6 +311,185 @@
 	}
 
 	/**
+	 * Whether the editor warns when an anchor that other pages link to is removed or renamed. Read once per editor.
+	 *
+	 * @return {boolean} True in the post editor, unless a filter says no.
+	 */
+	function anchorGuardEnabled() {
+		/**
+		 * Filters whether the post editor warns when an anchor that other pages link to is removed or renamed.
+		 *
+		 * @param {boolean} enabled Default true.
+		 */
+		return !! ( restore.config || {} ).anchorGuard && !! applyFilters( 'axleBlockRestore.anchorGuardEnabled', true );
+	}
+
+	/**
+	 * The anchors of the blocks in the editor now, and which blocks there are.
+	 *
+	 * @return {{map: Object<string,string>, inPost: Object<string,boolean>}} Anchor by client ID, and the client IDs in the post.
+	 */
+	function anchorSnapshot() {
+		const blocks = select( 'core/block-editor' ).getBlocks();
+		const inPost = {};
+		restore.matching.flatten( blocks ).forEach( ( item ) => {
+			inPost[ item.block.clientId ] = true;
+		} );
+
+		return { map: restore.matching.anchorMap( blocks ), inPost };
+	}
+
+	/**
+	 * The anchor guard. Remembers the anchors the post had when it was loaded or last saved. When one is removed or
+	 * renamed and other pages link to it, a notice names those pages and offers to put the anchor back. The notice goes
+	 * once the anchor is back, and after a save.
+	 *
+	 * @param {Function} setOpen Opens the restore window.
+	 */
+	function useAnchorGuard( setOpen ) {
+		const enabled = useMemo( anchorGuardEnabled, [] );
+		const { createWarningNotice, removeNotice } = useDispatch( 'core/notices' );
+
+		useEffect( () => {
+			if ( ! enabled ) {
+				return undefined;
+			}
+
+			let baseline = null;
+			let timer = 0;
+			let wasSaving = false;
+			const asked = {};
+			const shown = {};
+
+			const clear = () => {
+				Object.keys( shown ).forEach( ( anchor ) => removeNotice( ANCHOR_NOTICE + anchor ) );
+				Object.keys( shown ).forEach( ( anchor ) => delete shown[ anchor ] );
+				Object.keys( asked ).forEach( ( anchor ) => delete asked[ anchor ] );
+			};
+
+			// The pages that link to an anchor of this post. Asked once per anchor until the next save.
+			const pagesFor = ( anchor ) => {
+				if ( ! asked[ anchor ] ) {
+					const postId = select( 'core/editor' ).getCurrentPostId();
+					asked[ anchor ] = wp
+						.apiFetch( { path: wp.url.addQueryArgs( '/axle-block-restore/v1/anchors/' + postId, { anchors: [ anchor ] } ) } )
+						.then( ( response ) => ( response && response.links && response.links[ anchor ] ) || [] )
+						.catch( () => [] );
+				}
+				return asked[ anchor ];
+			};
+
+			const warn = ( lost, pages ) => {
+				const names = pages.slice( 0, 5 ).map( ( page ) => page.title || __( '(no title)', 'axle-block-restore' ) );
+				const more = pages.length - names.length;
+				const list = names.join( ', ' ) + ( more > 0 ? ' ' + sprintf( /* translators: %d: number of pages not named. */ _n( 'and %d more', 'and %d more', more, 'axle-block-restore' ), more ) : '' );
+				const renamed = 'renamed' === lost.kind;
+				const base = renamed
+					? /* translators: 1: anchor, 2: number of pages, 3: page titles. */ _n( 'You renamed the anchor #%1$s. %2$d page links to it: %3$s.', 'You renamed the anchor #%1$s. %2$d pages link to it: %3$s.', pages.length, 'axle-block-restore' )
+					: /* translators: 1: anchor, 2: number of pages, 3: page titles. */ _n( 'The anchor #%1$s was removed. %2$d page links to it: %3$s.', 'The anchor #%1$s was removed. %2$d pages link to it: %3$s.', pages.length, 'axle-block-restore' );
+
+				/**
+				 * Filters the notice shown when an anchor that other pages link to is removed or renamed.
+				 *
+				 * @param {string}   message Default "The anchor #pricing was removed. 2 pages link to it: About, Plans."
+				 * @param {Object}   lost    The anchor: anchor, kind (renamed or removed), clientId and newAnchor.
+				 * @param {Object[]} pages   The pages that link to it: id, title, link, edit and self.
+				 */
+				const message = applyFilters( 'axleBlockRestore.anchorGuardMessage', sprintf( base, lost.anchor, pages.length, list ), lost, pages );
+				const action = renamed
+					? {
+							label: __( 'Put the anchor back', 'axle-block-restore' ),
+							onClick: () => {
+								wp.data.dispatch( 'core/block-editor' ).updateBlockAttributes( lost.clientId, { anchor: lost.anchor } );
+							},
+					  }
+					: {
+							label: __( 'Show removed blocks', 'axle-block-restore' ),
+							onClick: () => {
+								removeNotice( ANCHOR_NOTICE + lost.anchor );
+								setOpen( { clientId: null, view: 'removed' } );
+							},
+					  };
+				createWarningNotice( message, { id: ANCHOR_NOTICE + lost.anchor, isDismissible: true, actions: [ action ] } );
+				wp.a11y.speak( message, 'polite' );
+
+				/**
+				 * Fires when the editor warned about an anchor that other pages link to.
+				 *
+				 * @param {Object}   details        What was found.
+				 * @param {Object}   details.anchor The anchor: anchor, kind, clientId and newAnchor.
+				 * @param {Object[]} details.pages  The pages that link to it.
+				 * @param {number}   details.postId The post being edited.
+				 */
+				doAction( 'axleBlockRestore.anchorLinksFound', { anchor: lost, pages, postId: select( 'core/editor' ).getCurrentPostId() } );
+			};
+
+			const check = () => {
+				timer = 0;
+				const editor = select( 'core/editor' );
+				if ( ! editor.getCurrentPostId() ) {
+					return;
+				}
+				const now = anchorSnapshot();
+				if ( ! baseline ) {
+					// The first look is the post as it was loaded: nothing was removed yet.
+					if ( select( 'core/block-editor' ).getBlockCount() > 0 || '' === editor.getEditedPostContent() ) {
+						baseline = now;
+					}
+					return;
+				}
+
+				const lost = restore.matching.lostAnchors( baseline.map, now.map, now.inPost );
+				const keys = lost.map( ( item ) => item.anchor );
+				// An anchor that is back needs no warning.
+				Object.keys( shown ).forEach( ( anchor ) => {
+					if ( keys.indexOf( anchor ) === -1 ) {
+						removeNotice( ANCHOR_NOTICE + anchor );
+						delete shown[ anchor ];
+					}
+				} );
+				lost.forEach( ( item ) => {
+					if ( shown[ item.anchor ] ) {
+						return;
+					}
+					shown[ item.anchor ] = true;
+					pagesFor( item.anchor ).then( ( pages ) => {
+						// Still lost, and somebody links to it.
+						const nowSnap = anchorSnapshot();
+						const still = restore.matching.lostAnchors( baseline.map, nowSnap.map, nowSnap.inPost );
+						if ( pages.length && still.some( ( other ) => other.anchor === item.anchor ) && shown[ item.anchor ] ) {
+							warn( item, pages );
+						} else {
+							delete shown[ item.anchor ];
+						}
+					} );
+				} );
+			};
+
+			const unsubscribe = wp.data.subscribe( () => {
+				const editor = select( 'core/editor' );
+				const saving = !! editor.isSavingPost && editor.isSavingPost();
+				if ( wasSaving && ! saving && editor.didPostSaveRequestSucceed && editor.didPostSaveRequestSucceed() ) {
+					// Saved: what is in the post now is the new starting point, and the links may have changed.
+					clear();
+					baseline = anchorSnapshot();
+				}
+				wasSaving = saving;
+
+				if ( ! timer ) {
+					timer = window.setTimeout( check, 600 );
+				}
+			} );
+
+			return () => {
+				unsubscribe();
+				window.clearTimeout( timer );
+				clear();
+			};
+		}, [ enabled ] ); // eslint-disable-line react-hooks/exhaustive-deps
+	}
+
+	/**
 	 * The plugin's line in the Summary panel of the document sidebar: blocks removed since the last save, and a way into the window.
 	 *
 	 * @param {Object} props Blocks removed since the last save, and the open callback.
@@ -349,6 +529,7 @@
 		}, [ watching ] );
 		const since = restore.useSinceSave();
 		useRemovedOnSave( since, setOpen );
+		useAnchorGuard( setOpen );
 
 		/**
 		 * Filters whether the document sidebar's Summary panel has the plugin's line: blocks removed since the last save, and "Restore blocks from a revision".

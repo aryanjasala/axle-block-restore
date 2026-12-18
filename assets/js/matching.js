@@ -1405,6 +1405,130 @@
 		};
 	}
 
+	/**
+	 * Footnote IDs a piece of block markup refers to, in order, each once.
+	 *
+	 * @param {string} markup Serialized block markup.
+	 * @return {string[]} IDs from the `data-fn` attributes.
+	 */
+	function footnoteIds( markup ) {
+		var ids = [];
+		var pattern = /data-fn="([^"]+)"/g;
+		var found;
+
+		while ( ( found = pattern.exec( String( markup || '' ) ) ) ) {
+			if ( ids.indexOf( found[ 1 ] ) === -1 ) {
+				ids.push( found[ 1 ] );
+			}
+		}
+
+		return ids;
+	}
+
+	/**
+	 * The post's footnotes plus the ones it does not have yet. A note the post has is never changed, unless its text is empty.
+	 *
+	 * @param {string}   currentJson The `footnotes` meta value now: a JSON list of { id, content }.
+	 * @param {Object[]} added       Notes to bring back, each { id, content }.
+	 * @return {{json: string, added: Object[]}} The new meta value, and the notes that were really added.
+	 */
+	function mergeFootnotes( currentJson, added ) {
+		var notes = [];
+		var parsed;
+
+		try {
+			parsed = JSON.parse( currentJson || '[]' );
+		} catch {
+			parsed = [];
+		}
+		if ( Array.isArray( parsed ) ) {
+			notes = parsed.filter( function ( note ) {
+				return note && 'string' === typeof note.id;
+			} );
+		}
+
+		var fresh = [];
+
+		( added || [] ).forEach( function ( note ) {
+			if ( ! note || 'string' !== typeof note.id || ! String( note.content || '' ).trim() ) {
+				return;
+			}
+			// The editor adds an empty note for a footnote marker it does not know yet, so an empty one counts as missing.
+			var index = notes.findIndex( function ( have ) {
+				return have.id === note.id;
+			} );
+
+			if ( index === -1 ) {
+				notes.push( { id: note.id, content: String( note.content ) } );
+				fresh.push( note );
+			} else if ( ! String( notes[ index ].content || '' ).trim() ) {
+				notes[ index ] = { id: note.id, content: String( note.content ) };
+				fresh.push( note );
+			}
+		} );
+
+		return { json: JSON.stringify( notes ), added: fresh };
+	}
+
+	/**
+	 * The anchor of every block that has one, by client ID, in some blocks and what is inside them.
+	 *
+	 * @param {Object[]} blocks Blocks.
+	 * @return {Object<string,string>} Anchor by client ID.
+	 */
+	function anchorMap( blocks ) {
+		var map = {};
+
+		flatten( blocks ).forEach( function ( item ) {
+			var anchor = ( item.block.attributes || {} ).anchor;
+
+			if ( item.block.clientId && 'string' === typeof anchor && anchor ) {
+				map[ item.block.clientId ] = anchor;
+			}
+		} );
+
+		return map;
+	}
+
+	/**
+	 * Anchors that were there before and are not now.
+	 *
+	 * An anchor still on some block, whichever one, is not lost. One that is gone either belonged to a block that is
+	 * now somewhere else with another anchor ("renamed") or to a block that is not in the post ("removed").
+	 *
+	 * @param {Object<string,string>}  before   Anchor by client ID, from anchorMap().
+	 * @param {Object<string,string>}  now      Anchor by client ID, from anchorMap().
+	 * @param {Object<string,boolean>} [inPost] Client IDs of the blocks that are in the post now, with or without an anchor.
+	 * @return {{anchor: string, clientId: string, kind: string, newAnchor: string}[]} One entry per lost anchor.
+	 */
+	function lostAnchors( before, now, inPost ) {
+		var present = {};
+		var lost = [];
+		var seen = {};
+
+		Object.keys( now ).forEach( function ( id ) {
+			present[ now[ id ] ] = true;
+		} );
+
+		Object.keys( before ).forEach( function ( id ) {
+			var anchor = before[ id ];
+
+			if ( present[ anchor ] || seen[ anchor ] ) {
+				return;
+			}
+			seen[ anchor ] = true;
+			var stays = inPost ? !! inPost[ id ] : Object.prototype.hasOwnProperty.call( now, id );
+			lost.push( {
+				anchor: anchor,
+				clientId: id,
+				kind: stays ? 'renamed' : 'removed',
+				newAnchor: now[ id ] || '',
+			} );
+		} );
+
+		return lost;
+	}
+
 	return {
 		textFromMarkup: textFromMarkup,
 		wordCount: wordCount,
@@ -1440,5 +1564,9 @@
 		uniqueAnchors: uniqueAnchors,
 		withoutNoteIds: withoutNoteIds,
 		parseDeepLink: parseDeepLink,
+		footnoteIds: footnoteIds,
+		mergeFootnotes: mergeFootnotes,
+		anchorMap: anchorMap,
+		lostAnchors: lostAnchors,
 	};
 } );

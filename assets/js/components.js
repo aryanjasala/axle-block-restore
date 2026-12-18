@@ -155,7 +155,7 @@
 	 * @return {{postTypes: string[], canSeeAutosaves: boolean, userId: number}} Post types the current user can restore blocks in, whether the user may see other people's autosaves, and who the user is.
 	 */
 	function config() {
-		return ( window.axleBlockRestore && window.axleBlockRestore.config ) || { postTypes: [], canSeeAutosaves: false, userId: 0 };
+		return ( window.axleBlockRestore && window.axleBlockRestore.config ) || { postTypes: [], canSeeAutosaves: false, userId: 0, footnotes: false, anchorGuard: false };
 	}
 
 	/**
@@ -294,6 +294,80 @@
 	 */
 	function inEditor( clientId ) {
 		return !! wp.data.select( 'core/block-editor' ).getBlock( clientId );
+	}
+
+	/**
+	 * Brings back the footnotes a restored block refers to.
+	 *
+	 * A footnote in a paragraph is a marker in the block. Its text lives in the post's `footnotes` meta, so a block put
+	 * back from an old revision has notes with no text unless the text comes back too. This reads the notes from the
+	 * revision the block came from and adds the ones the post does not have. A note the post has is left as it is.
+	 * Runs after the restore, in the background: the restore itself never waits for it.
+	 *
+	 * @param {Object}        block      The block that was restored.
+	 * @param {number|string} revisionId Revision it came from, or "current" for the live version of the source post.
+	 * @param {number}        sourceId   Post the revision belongs to.
+	 */
+	function bringBackFootnotes( block, revisionId, sourceId ) {
+		const editor = wp.data.select( 'core/editor' );
+		const meta = editor.getEditedPostAttribute( 'meta' );
+		const now = wp.data.select( 'core/block-editor' ).getBlock( block.clientId ) || block;
+		const ids = matching.footnoteIds( serialize( [ now ] ) );
+
+		/**
+		 * Filters whether restoring a block also brings back the footnotes it refers to.
+		 *
+		 * @param {boolean} enabled Default true in the post editor, for post types that have footnotes.
+		 * @param {Object}  block   The restored block.
+		 */
+		if ( ! ids.length || ! config().footnotes || ! meta || 'string' !== typeof meta.footnotes || ! applyFilters( 'axleBlockRestore.footnotesEnabled', true, block ) ) {
+			return;
+		}
+
+		const revision = parseInt( revisionId, 10 );
+		wp.apiFetch( {
+			path: addQueryArgs( '/axle-block-restore/v1/footnotes/' + Number( sourceId ), { revision: revision > 0 ? revision : 0, ids } ),
+		} ).then(
+			( notes ) => {
+				const current = wp.data.select( 'core/editor' ).getEditedPostAttribute( 'meta' ) || {};
+				const merged = matching.mergeFootnotes( current.footnotes, Array.isArray( notes ) ? notes : [] );
+				if ( ! merged.added.length ) {
+					return;
+				}
+				wp.data.dispatch( 'core/editor' ).editPost( { meta: Object.assign( {}, current, { footnotes: merged.json } ) } );
+
+				/**
+				 * Filters the message shown after footnotes came back with a restored block.
+				 *
+				 * @param {string}   message Default "Brought back 2 footnotes."
+				 * @param {Object[]} notes   The notes that were added.
+				 */
+				const message = applyFilters(
+					'axleBlockRestore.footnotesMessage',
+					sprintf(
+						/* translators: %d: number of footnotes brought back with the block. */
+						_n( 'Brought back %d footnote.', 'Brought back %d footnotes.', merged.added.length, 'axle-block-restore' ),
+						merged.added.length
+					),
+					merged.added
+				);
+				wp.data.dispatch( 'core/notices' ).createSuccessNotice( message, { type: 'snackbar' } );
+				speak( message, 'polite' );
+
+				/**
+				 * Fires after the footnotes of a restored block were added to the post.
+				 *
+				 * @param {Object}   details            What happened.
+				 * @param {Object[]} details.notes      The notes that were added: id and content.
+				 * @param {Object}   details.block      The restored block.
+				 * @param {number}   details.revisionId Revision they came from, or 0 for the live version.
+				 */
+				doAction( 'axleBlockRestore.footnotesRestored', { notes: merged.added, block, revisionId: revision > 0 ? revision : 0 } );
+			},
+			() => {
+				wp.data.dispatch( 'core/notices' ).createWarningNotice( __( 'The block was restored, but its footnotes could not be brought back. They may be empty.', 'axle-block-restore' ), { isDismissible: true } );
+			}
+		);
 	}
 
 	/**
@@ -2141,6 +2215,10 @@
 			 * @param {string}        [details.sourcePostType] Its post type.
 			 */
 			doAction( 'axleBlockRestore.restored', Object.assign( { mode, block, revisionId: undefined === revisionId ? selectedId : revisionId, postId: data.post.id, postType: data.post.postType }, extra || {} ) );
+			// Not for a styling-only restore: no content came back, so no note did.
+			if ( 'style' !== mode ) {
+				bringBackFootnotes( block, undefined === revisionId ? selectedId : revisionId, extra && extra.sourcePostId ? extra.sourcePostId : data.post.id );
+			}
 			onClose();
 		};
 

@@ -7,7 +7,9 @@
 
 namespace AryanX\Axle\BlockRestore\Editor;
 
+use AryanX\Axle\BlockRestore\Anchors;
 use AryanX\Axle\BlockRestore\Autosaves;
+use AryanX\Axle\BlockRestore\Footnotes;
 use AryanX\Axle\BlockRestore\Plugin;
 use AryanX\Axle\BlockRestore\Rest\PostSearch;
 use AryanX\Axle\BlockRestore\Service;
@@ -63,6 +65,10 @@ final class Assets implements Service {
 			// Other people's autosaves are only listed in the post editor, to people who may edit other people's posts. The server checks again for every post.
 			'canSeeAutosaves' => 'post' === $screen->base && current_user_can( Autosaves::capability( (string) $screen->post_type ) ),
 			'userId'          => get_current_user_id(),
+			// Footnotes come back with a restored block in the post editor, for post types that have them.
+			'footnotes'       => 'post' === $screen->base && Footnotes::enabled_for( (string) $screen->post_type ),
+			// The anchor guard lists the pages that link to an anchor of the post being edited.
+			'anchorGuard'     => 'post' === $screen->base && Anchors::enabled_for( (string) $screen->post_type ),
 			// Blocks removed since the last save are watched in the post editor only: the Site Editor saves many things at once.
 			'sinceSave'       => 'post' === $screen->base,
 		);
