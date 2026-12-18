@@ -254,6 +254,9 @@ final class BlockRevisions {
 			return $saved;
 		}
 
+		// The text of a footnote lives in the post's meta, not in the block, so it comes back separately.
+		$footnotes = Footnotes::bring_back( $post_id, $post_id, $revision_id, serialize_block( $block ) );
+
 		/**
 		 * Fires after a block from an old revision is saved back into a post.
 		 *
@@ -275,6 +278,7 @@ final class BlockRevisions {
 			'name'        => $this->name( $block ),
 			'path'        => $where,
 			'revision_id' => $latest ? (int) $latest[0]->ID : 0,
+			'footnotes'   => count( $footnotes ),
 		);
 	}
 

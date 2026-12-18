@@ -4,7 +4,7 @@ Tags: revisions, block editor, undo, restore, blocks
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.3.0
+Stable tag: 3.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,6 +59,18 @@ The **Another post** tab searches the posts and pages you can edit. Pick one, ch
 
 WordPress keeps one autosave per person per post, and only that person is told about it. If a colleague's laptop died halfway through an edit, their text is in the database and you cannot see it. If you can edit other people's posts, the revision list starts with **Unsaved work from other people**: one row for each person who left an autosave on this post, with their name and how long ago. Pick a row and restore any block from it, or insert it below as a copy. An autosave is replaced the next time its author edits, so the window says so. People who cannot edit other people's posts see no name, no text and no count.
 
+**Footnotes come back with their paragraph**
+
+A footnote in a paragraph is only a marker. The text of the note is kept in the post's own data, so a paragraph put back from an old revision used to show an empty note. Now the note text comes back with the block. A note the post already has is never changed, and a snackbar says how many came back.
+
+**See all unsaved work in one place**
+
+The Dashboard has an **Unsaved work** widget. It lists every post with an autosave newer than the post's last save, with who left it and how long ago. Click one to open the post with the restore window on that autosave. You always see your own unsaved work on posts you can edit. You only see other people's if you may edit other people's posts, and nobody else gets a name, a title or a count. `wp axle-block-restore unsaved` lists the same.
+
+**Know who links to an anchor before you remove it**
+
+If you remove or rename a block's anchor and other pages link to it (`/about/#team`), the editor names those pages before you save, and offers **Put the anchor back**. Links that end in an anchor are noted when a post is saved, so nothing scans your whole site while you edit.
+
 **A link that opens a block's history**
 
 Other tools can link straight to a change: `post.php?post=12&action=edit&axle-block-restore=history&revision=345&path=2` opens the editor on that revision, with the block's history showing. The parameters are in the plugin's reference on GitHub.
@@ -82,13 +94,15 @@ Every restore is a normal edit: press Ctrl+Z (⌘Z on a Mac) to undo it, and not
 * Each revision shows who saved it and how many blocks differ from now. Autosaves are labelled, and the window opens on the newest revision that differs.
 * Works with any block, including blocks from other plugins, and with every post type that has revisions.
 * Revisions are loaded without rendering them on the server, so posts with many revisions open quickly.
-* For developers and agents: WP-CLI commands (`wp axle-block-restore`) that find and restore blocks, read-only abilities that list revisions, find text and read the history of a block, and a Site Health test that warns when a post type keeps no revisions.
+* For developers and agents: WP-CLI commands (`wp axle-block-restore`) that find and restore blocks, read-only abilities that list revisions, find text, read the history of a block, list your unsaved work and list the pages that link to an anchor, and Site Health tests for post types that keep no revisions and for the anchor index.
 
-No settings and nothing stored in the database.
+No settings. The only thing stored is a small note of which posts link to an anchor of which other posts, kept as hidden post meta and removed when you delete the plugin.
 
 Free and open source under the GPL. No pro version, no upsells, no ads in wp-admin, no tracking. And it stays that way.
 
 **Try it before you install.** [try.axlewp.com/axle-block-restore](https://try.axlewp.com/axle-block-restore) opens a private WordPress in your browser with this plugin and some demo content.
+
+**Every hook** is in the [guide on axlewp.com](https://axlewp.com/docs/axle-block-restore/).
 
 == Frequently Asked Questions ==
 
@@ -124,6 +138,18 @@ No. The sidebar only counts blocks with at least five words, or an anchor, and t
 
 Yes, partly. Where a template is locked, or a block only allows some blocks inside it, WordPress refuses a new block, so replacing a whole block or inserting a copy is refused there: the window stays open and says that nothing changed. **Restore content only** and **Restore styling only** change the block where it is, which a lock allows.
 
+= Does it bring back footnotes? =
+
+Yes. When a block with footnotes is restored, inserted as a copy or copied from another post, the notes it refers to are read from the revision it came from and added to the post. A note the post already has is left as it is. Only post types that have footnotes are touched. There is a filter to turn it off.
+
+= Who sees the Unsaved work widget? =
+
+Anybody who can edit posts sees their own unsaved work on posts they can edit. Other people's autosaves are listed only to people who may edit other people's posts, the same rule as in the restore window. Everybody else sees no name, no title and no count. Only autosaves from the last 30 days are looked at.
+
+= Does the anchor guard slow down the editor or my site? =
+
+No. It does not scan your posts while you edit. Each saved post notes the anchor links it contains, and the editor asks for the few notes about the anchor you changed. The first time, the notes for existing posts are built in the background in small batches. If WP-Cron does not run on your site, run `wp axle-block-restore anchors-index`. Site Health tells you while the index is not finished.
+
 = Does the WP-CLI restore change the rest of the post? =
 
 No. Without `--user`, WP-CLI saves the rest of the post as it is. With `--user`, that person's rights apply, as in the editor: for someone who may not post unfiltered HTML, WordPress filters the whole post.
@@ -147,6 +173,9 @@ Attributes with `role: content` in a block's `block.json`, and text read from th
 7. A colleague's unsaved work, listed first in the revision list, with its age.
 
 == Changelog ==
+
+= 3.3.1 =
+* Fix: make two strings translate correctly
 
 = 3.3.0 =
 * New: catch blocks removed since the last save, and open the restore window from the document sidebar

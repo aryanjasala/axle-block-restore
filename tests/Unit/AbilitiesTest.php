@@ -84,14 +84,20 @@ final class AbilitiesTest extends TestCase {
 
 		$names = array_keys( $registered );
 		sort( $names );
-		$this->assertSame( array( 'axle-block-restore/block-history', 'axle-block-restore/find-deleted', 'axle-block-restore/find-text', 'axle-block-restore/list-revisions' ), $names );
+		$this->assertSame( array( 'axle-block-restore/block-history', 'axle-block-restore/find-deleted', 'axle-block-restore/find-text', 'axle-block-restore/list-anchor-links', 'axle-block-restore/list-revisions', 'axle-block-restore/list-unsaved-work' ), $names );
 		foreach ( $registered as $name => $args ) {
 			$this->assertTrue( $args['meta']['annotations']['readonly'], $name );
 			$this->assertFalse( $args['meta']['annotations']['destructive'], $name );
 			$this->assertIsArray( $args['execute_callback'], $name );
-			$this->assertInstanceOf( BlockRevisions::class, $args['execute_callback'][0], $name );
 			$this->assertNotSame( 'restore_block', $args['execute_callback'][1], $name );
+			if ( 'axle-block-restore/list-unsaved-work' === $name ) {
+				$this->assertSame( 'can_list_unsaved', $args['permission_callback'][1], $name );
+				continue;
+			}
 			$this->assertSame( 'can_edit', $args['permission_callback'][1], $name );
+			if ( 'axle-block-restore/list-anchor-links' !== $name ) {
+				$this->assertInstanceOf( BlockRevisions::class, $args['execute_callback'][0], $name );
+			}
 		}
 	}
 
