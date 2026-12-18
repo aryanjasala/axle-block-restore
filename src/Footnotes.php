@@ -71,12 +71,12 @@ final class Footnotes implements Service {
 		/**
 		 * Filters whether restoring a block also brings back the footnotes it refers to.
 		 *
-		 * Off by default for post types that do not support footnotes.
+		 * Off by default for post types that have no footnotes meta, which WordPress registers for post types with the editor, custom fields and revisions.
 		 *
-		 * @param bool   $enabled   Default true when the post type supports `footnotes`.
+		 * @param bool   $enabled   Default true when WordPress registered the `footnotes` meta for the post type.
 		 * @param string $post_type Post type.
 		 */
-		return (bool) apply_filters( 'axle_block_restore_footnotes_enabled', post_type_supports( $post_type, 'footnotes' ), $post_type );
+		return (bool) apply_filters( 'axle_block_restore_footnotes_enabled', registered_meta_key_exists( 'post', self::META_KEY, $post_type ), $post_type );
 	}
 
 	/**

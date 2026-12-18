@@ -233,7 +233,7 @@ Without `--user`, `restore` saves the rest of the post as it is, embeds and scri
 
 ## Footnotes
 
-A footnote in a paragraph is only a marker (`<sup data-fn="...">`). The text of the note lives in the post's `footnotes` meta, as JSON. When a block with footnotes is restored, inserted as a copy or copied from another post, the editor reads the notes from the revision it came from (`GET /axle-block-restore/v1/footnotes/<post>?revision=<id>&ids[]=...`) and adds the ones the post does not have. A note the post already has is never changed. It is one more edit in the editor, saved when the post is updated, and a snackbar says how many notes came back. `wp axle-block-restore restore` does the same on the server. Restoring only the styling of a block brings no content, so no notes. Off for post types that do not support footnotes.
+A footnote in a paragraph is only a marker (`<sup data-fn="...">`). The text of the note lives in the post's `footnotes` meta, as JSON. When a block with footnotes is restored, inserted as a copy or copied from another post, the editor reads the notes from the revision it came from (`GET /axle-block-restore/v1/footnotes/<post>?revision=<id>&ids[]=...`) and adds the ones the post does not have. A note the post already has is never changed. It is one more edit in the editor, saved when the post is updated, and a snackbar says how many notes came back. `wp axle-block-restore restore` does the same on the server. Restoring only the styling of a block brings no content, so no notes. Off for post types that have no footnotes meta, which WordPress registers for post types with the editor, custom fields and revisions.
 
 ## Unsaved work, site-wide
 
@@ -295,7 +295,7 @@ PHP:
 | `axle_block_restore_autosaves` | filter | `( array $items, int $post_id )`. The list the editor shows, after the capability check. Each item has `id`, `author_id`, `author`, `date_gmt` and `content` |
 | `axle_block_restore_autosaves_listed` | action | `( int $post_id, array $items )`. Autosaves of other people were listed for the current person |
 | `axle_block_restore_history_read` | action | `( int $post_id, int[] $path, array $history )`. The history of a block was read through the ability or WP-CLI |
-| `axle_block_restore_footnotes_enabled` | filter | `( bool $enabled, string $post_type )`. Whether restoring a block brings back its footnotes. Default true when the post type supports `footnotes` |
+| `axle_block_restore_footnotes_enabled` | filter | `( bool $enabled, string $post_type )`. Whether restoring a block brings back its footnotes. Default true when WordPress registered the `footnotes` meta for the post type |
 | `axle_block_restore_footnotes` | filter | `( array $notes, string[] $ids, int $post_id, int $revision_id )`. The footnotes (`id`, `content`) read from the revision for a restored block, before they are merged into the post |
 | `axle_block_restore_footnotes_restored` | action | `( int $post_id, array $added, int $revision_id )`. After `wp axle-block-restore restore` saved footnotes into a post. The editor fires `axleBlockRestore.footnotesRestored` instead |
 | `axle_block_restore_unsaved_widget` | filter | `( bool $show )`. Whether the Dashboard has the Unsaved work widget. Default true for people who can edit posts |

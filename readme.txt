@@ -140,7 +140,7 @@ Yes, partly. Where a template is locked, or a block only allows some blocks insi
 
 = Does it bring back footnotes? =
 
-Yes. When a block with footnotes is restored, inserted as a copy or copied from another post, the notes it refers to are read from the revision it came from and added to the post. A note the post already has is left as it is. Only post types that support footnotes are touched. There is a filter to turn it off.
+Yes. When a block with footnotes is restored, inserted as a copy or copied from another post, the notes it refers to are read from the revision it came from and added to the post. A note the post already has is left as it is. Only post types that have footnotes are touched. There is a filter to turn it off.
 
 = Who sees the Unsaved work widget? =
 

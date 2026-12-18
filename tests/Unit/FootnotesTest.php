@@ -145,7 +145,7 @@ final class FootnotesTest extends TestCase {
 
 	public function test_bring_back_saves_the_missing_notes_and_fires_the_action(): void {
 		Functions\when( 'get_post' )->justReturn( new \WP_Post( array( 'ID' => 7 ) ) );
-		Functions\when( 'post_type_supports' )->justReturn( true );
+		Functions\when( 'registered_meta_key_exists' )->justReturn( true );
 		Functions\when( 'wp_slash' )->returnArg();
 		Functions\when( 'get_post_meta' )->alias(
 			function ( $id ) {
@@ -162,14 +162,14 @@ final class FootnotesTest extends TestCase {
 
 	public function test_a_post_type_without_footnotes_is_left_alone(): void {
 		Functions\when( 'get_post' )->justReturn( new \WP_Post( array( 'ID' => 7 ) ) );
-		Functions\when( 'post_type_supports' )->justReturn( false );
+		Functions\when( 'registered_meta_key_exists' )->justReturn( false );
 		Functions\expect( 'update_post_meta' )->never();
 
 		$this->assertSame( array(), Footnotes::bring_back( 7, 7, 90, '<sup data-fn="one">1</sup>' ) );
 	}
 
 	public function test_a_site_can_turn_it_off(): void {
-		Functions\when( 'post_type_supports' )->justReturn( true );
+		Functions\when( 'registered_meta_key_exists' )->justReturn( true );
 		Filters\expectApplied( 'axle_block_restore_footnotes_enabled' )->once()->andReturn( false );
 
 		$this->assertFalse( Footnotes::enabled_for( 'post' ) );
