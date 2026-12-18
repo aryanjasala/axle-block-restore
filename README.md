@@ -34,7 +34,8 @@ WordPress revisions are all or nothing. If someone deleted a paragraph last week
 ## Features
 
 - **Block menu > Restore from a revision…**: that block's versions in each revision, best match first
-- **Editor menu > Restore blocks from a revision**: every block marked *Same as now*, *Changed since* or *Not in the post now*
+- **Editor menu > Restore blocks from a revision** (in **Panels** from WordPress 7.2), also in the document sidebar's Summary panel: every block marked *Same as now*, *Changed since* or *Not in the post now*
+- **Removed since the last save**: the sidebar counts blocks with text you removed since the last save, the Removed blocks view lists them first, and a save that removes a whole section offers it back. No revisions needed
 - **Restore it here** puts a deleted block back where it was
 - **Show changes** highlights the words that differ from the current block
 - **Find text in old revisions** searches every revision and jumps to the block that had it
@@ -50,10 +51,13 @@ WordPress revisions are all or nothing. If someone deleted a paragraph last week
 - **Insert below as a copy** next to every restore, so you can compare the old version with the current block before you choose. The copy gets new IDs and never repeats an anchor
 - After a restore a notice offers **Undo**, and for a copy also **Compare**, which scrolls to the new block
 - **Unsaved work from other people**: a colleague's autosave appears in the window with its age, for people who may edit other people's posts. Any block in it can be restored or inserted as a copy
+- **Footnotes come back with their paragraph**: restoring a block that has footnotes also brings the note text, which lives in the post's meta, and never changes a note the post already has
+- **Unsaved work, site-wide**: a Dashboard widget, a REST route and `wp axle-block-restore unsaved` list every post with an autosave newer than its last save, with who and how long ago, and a link that opens the restore window on it
+- **Anchor guard**: when you remove or rename an anchor that other pages link to, the editor names those pages before you save, and offers the anchor back
 - **A link that opens a block's history** (`post.php?post=12&action=edit&axle-block-restore=history&revision=345&path=2`) for other plugins to use
 - The window's title follows the tab, and **Preview** comes first in every entry. Copies never share a Note thread with the original
 - Command palette: Restore blocks from a revision, Restore selected block from a revision, Show history of selected block, Find text in old revisions, Show removed blocks
-- WP-CLI (`wp axle-block-restore`), abilities for agents including the history of a block, and a Site Health test for post types that keep no revisions
+- WP-CLI (`wp axle-block-restore`) to find and restore blocks, read-only abilities for agents (list revisions, find deleted or changed text, read the history of a block), and a Site Health test for post types that keep no revisions
 
 ## Install
 
@@ -111,12 +115,17 @@ There is no build step and nothing is stored: revisions are read through the RES
 axle-block-restore.php     plugin header and PSR-4 autoloader
 src/
 ├── Plugin.php            registers the services, lists supported post types
-├── Abilities.php         abilities for agents
+├── Abilities.php         read-only abilities for agents
+├── BlockRevisions.php    finds blocks in revisions and puts one back, for WP-CLI and the abilities
 ├── Autosaves.php         other people's autosaves: who may see them, the list route
+├── Footnotes.php         footnotes that come back with a restored block
+├── Unsaved.php           unsaved work across the site: widget and route
+├── Anchors.php           the anchor link index and its route
 ├── DeepLink.php          renames revision to axle-revision on history links
+├── Request.php           reads the history link's query arguments
 ├── Timeline.php          the history of one block, in PHP
 ├── Cli/Command.php       wp axle-block-restore
-├── Health/Revisions.php  Site Health test
+├── Health/               Site Health tests
 ├── Editor/Assets.php     loads the editor scripts
 └── Rest/                 author name on revisions, search of posts to copy from
 assets/
@@ -143,7 +152,7 @@ Small plugins that each fill one gap in WordPress, all free with no pro version.
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-category-tag-trash/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Category & Tag Trash](https://github.com/aryanjasala/axle-category-tag-trash) | A trash for categories, tags and custom terms, with undo and full restore |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-read-only-mode/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Read-Only Mode](https://github.com/aryanjasala/axle-read-only-mode) | Read-only mode for WordPress during migrations and deploys |
 | <img src="https://raw.githubusercontent.com/aryanjasala/activity-log-with-undo/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Activity Log with Undo](https://github.com/aryanjasala/activity-log-with-undo) | An activity log where every change you can reverse has an Undo button |
-| <img src="https://raw.githubusercontent.com/aryanjasala/agent-governance/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Agent Governance](https://github.com/aryanjasala/agent-governance) | Hold risky AI agent calls for approval, preview what they change, and roll back a session |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-agent-approvals/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Agent Approvals](https://github.com/aryanjasala/axle-agent-approvals) | Hold risky AI agent calls for approval, preview what they change, and roll back a session |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-ai-guard/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle AI Guard](https://github.com/aryanjasala/axle-ai-guard) | See and control every AI call your plugins make: cost, data sent, budgets and a kill switch |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-config-sync/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Config Sync](https://github.com/aryanjasala/axle-config-sync) | Keep settings in git, diff them against the live site, apply with a preview and undo |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-leftovers/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Leftovers](https://github.com/aryanjasala/axle-leftovers) | Find what deleted plugins and themes left behind, see who owns it and why, and clean it up with undo |
@@ -151,11 +160,12 @@ Small plugins that each fill one gap in WordPress, all free with no pro version.
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-review/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Review](https://github.com/aryanjasala/axle-review) | Share drafts through private links, collect outside feedback as block Notes, and know when an approval is out of date |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-runtime-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Runtime Doctor](https://github.com/aryanjasala/axle-runtime-doctor) | Check OPcache coverage, the object cache, PHP support and limits, cron and more, with the fix for your host |
 | <img src="https://raw.githubusercontent.com/aryanjasala/axle-smoke-test/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Smoke Test](https://github.com/aryanjasala/axle-smoke-test) | Check key pages after every update or deploy, see what broke and roll it back |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-trash/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Trash](https://github.com/aryanjasala/axle-trash) | Everything WordPress deletes for good goes to a trash first, and comes back with its original ID |
 | <img src="https://raw.githubusercontent.com/aryanjasala/block-doctor/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Doctor](https://github.com/aryanjasala/block-doctor) | Scan the site for broken blocks and fix them in bulk, with undo. See which posts use each block before you switch a plugin off |
 | <img src="https://raw.githubusercontent.com/aryanjasala/block-theme-ops/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Block Theme Ops](https://github.com/aryanjasala/block-theme-ops) | Find Site Editor changes that override your theme files, see the diff, reset them, send them to Git, move them to another site or lock them |
 | <img src="https://raw.githubusercontent.com/aryanjasala/role-right-sizer/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Role Right-Sizer](https://github.com/aryanjasala/role-right-sizer) | Recommends the smallest role each user needs, from what they actually do |
 | <img src="https://raw.githubusercontent.com/aryanjasala/update-rehearsal/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Update Rehearsal](https://github.com/aryanjasala/update-rehearsal) | Try plugin, theme, core and PHP updates, a new plugin, or life without one, on a disposable copy of your site in WordPress Playground first |
-| <img src="https://raw.githubusercontent.com/aryanjasala/user-session-manager/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [User Session Manager](https://github.com/aryanjasala/user-session-manager) | See every device signed in, sign out one, and limit sessions per role |
+| <img src="https://raw.githubusercontent.com/aryanjasala/axle-sessions/main/.wordpress-org/icon-128x128.png" alt="" width="32"> | [Axle Sessions](https://github.com/aryanjasala/axle-sessions) | See every device signed in, sign out one, and limit sessions per role |
 
 ## License
 

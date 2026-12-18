@@ -133,18 +133,46 @@ final class Autosaves implements Service {
 		 * @param int $post_id Post.
 		 */
 		$limit = max( 1, (int) apply_filters( 'axle_block_restore_autosaves_limit', 20, $post_id ) );
-		$items = array();
 
-		foreach ( wp_get_post_revisions(
-			$post_id,
+		/**
+		 * Filters whether autosaves older than the post's last save are listed too.
+		 *
+		 * WordPress itself only offers an autosave that is newer than the post. An older one was made before
+		 * somebody saved the post, so it is not unsaved work any more.
+		 *
+		 * @param bool $include Default false.
+		 * @param int  $post_id Post.
+		 */
+		$include_older = (bool) apply_filters( 'axle_block_restore_autosaves_include_older', false, $post_id );
+		$post          = get_post( $post_id );
+		$saved_at      = $post ? (int) strtotime( $post->post_modified_gmt . ' UTC' ) : 0;
+		$items         = array();
+
+		// Every autosave of a post has the same name, one per person, so ask for those rows only.
+		$autosaves = get_posts(
 			array(
-				'check_enabled'  => false,
-				'posts_per_page' => 100,
-				'orderby'        => 'date ID',
-				'order'          => 'DESC',
-			) 
-		) as $revision ) {
+				'post_type'              => 'revision',
+				'post_status'            => 'inherit',
+				'post_parent'            => $post_id,
+				'post_name__in'          => array( $post_id . '-autosave-v1' ),
+				'author__not_in'         => array( get_current_user_id() ),
+				'posts_per_page'         => $limit + 1,
+				'orderby'                => array(
+					'date' => 'DESC',
+					'ID'   => 'DESC',
+				),
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'suppress_filters'       => false,
+			)
+		);
+
+		foreach ( $autosaves as $revision ) {
 			if ( ! self::is_others( $revision ) ) {
+				continue;
+			}
+			if ( ! $include_older && $saved_at && (int) strtotime( $revision->post_modified_gmt . ' UTC' ) <= $saved_at ) {
 				continue;
 			}
 			$user    = get_userdata( (int) $revision->post_author );

@@ -19,15 +19,15 @@ test.describe( 'Axle Block Restore: content only and styling only', () => {
 		const modal = await openBlockModal( page, await firstBlock() );
 
 		// The newest revision that differs has the same words and a larger font: nothing to restore for the content.
-		const card = modal.locator( '.abr-card' ).first();
+		const card = modal.locator( '.axle-block-restore-card' ).first();
 		await expect( card.getByRole( 'button', { name: 'Restore content only' } ) ).toBeDisabled();
 		await expect( card ).toContainText( 'The content is the same as now.' );
 		await expect( card.getByRole( 'button', { name: 'Restore styling only' } ) ).toBeEnabled();
 
 		// The changes view follows the choice: here only the font size would change.
 		await card.getByRole( 'button', { name: 'Show changes' } ).click();
-		await expect( card.locator( '.abr-settings' ) ).toContainText( 'fontSize' );
-		await expect( card.locator( '.abr-diff' ) ).toHaveCount( 0 );
+		await expect( card.locator( '.axle-block-restore-settings' ) ).toContainText( 'fontSize' );
+		await expect( card.locator( '.axle-block-restore-diff' ) ).toHaveCount( 0 );
 
 		await card.getByRole( 'button', { name: 'Restore styling only' } ).click();
 		expect( await attributes() ).toEqual( { content: 'New words now.', fontSize: 'large' } );
@@ -37,12 +37,12 @@ test.describe( 'Axle Block Restore: content only and styling only', () => {
 		// The oldest revision has other words and the larger font: content only keeps the small font.
 		const again = await openBlockModal( page, await firstBlock() );
 		await again.getByRole( 'option' ).nth( 2 ).click();
-		const old = again.locator( '.abr-card' ).first();
+		const old = again.locator( '.axle-block-restore-card' ).first();
 		await expect( old ).toContainText( 'Old words here.' );
 		await old.getByRole( 'button', { name: 'Show changes' } ).click();
 		await old.getByRole( 'combobox', { name: 'Show changes for' } ).selectOption( 'content' );
-		await expect( old.locator( '.abr-diff ins' ).first() ).toHaveText( 'Old' );
-		await expect( old.locator( '.abr-settings' ) ).toHaveCount( 0 );
+		await expect( old.locator( '.axle-block-restore-diff ins' ).first() ).toHaveText( 'Old' );
+		await expect( old.locator( '.axle-block-restore-settings' ) ).toHaveCount( 0 );
 		await old.getByRole( 'button', { name: 'Restore content only' } ).click();
 		expect( await attributes() ).toEqual( { content: 'Old words here.', fontSize: 'small' } );
 		await page.evaluate( () => window.wp.data.dispatch( 'core/editor' ).undo() );
@@ -60,16 +60,16 @@ test.describe( 'Axle Block Restore: content only and styling only', () => {
 
 		// Counting the font size as content makes "content only" bring it back along with the words.
 		await page.evaluate( () => {
-			window.wp.hooks.addFilter( 'axleBlockRestore.attributeRole', 'abr-e2e', ( role, name ) => ( 'fontSize' === name ? 'content' : role ) );
+			window.wp.hooks.addFilter( 'axleBlockRestore.attributeRole', 'axle-block-restore-e2e', ( role, name ) => ( 'fontSize' === name ? 'content' : role ) );
 		} );
 		let modal = await openBlockModal( page, await firstBlock() );
 		await modal.getByRole( 'option' ).nth( 1 ).click();
-		await modal.locator( '.abr-card' ).first().getByRole( 'button', { name: 'Restore content only' } ).click();
+		await modal.locator( '.axle-block-restore-card' ).first().getByRole( 'button', { name: 'Restore content only' } ).click();
 		expect( await page.evaluate( () => window.wp.data.select( 'core/block-editor' ).getBlocks()[ 0 ].attributes.fontSize ) ).toBe( 'large' );
 		await page.evaluate( () => window.wp.data.dispatch( 'core/editor' ).undo() );
 
 		// With only the whole-block mode offered, the two partial buttons are gone.
-		await page.evaluate( () => window.wp.hooks.addFilter( 'axleBlockRestore.restoreModes', 'abr-e2e', () => [ 'replace' ] ) );
+		await page.evaluate( () => window.wp.hooks.addFilter( 'axleBlockRestore.restoreModes', 'axle-block-restore-e2e', () => [ 'replace' ] ) );
 		modal = await openBlockModal( page, await firstBlock() );
 		await modal.getByRole( 'option' ).nth( 1 ).click();
 		await expect( modal.getByRole( 'button', { name: 'Replace current block' } ) ).toBeVisible();

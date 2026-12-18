@@ -33,11 +33,11 @@ test( 'demo: restore one block, then a deleted one', async ( { browser, request 
 			await demo.click( canvas.getByText( 'Mix flour, water and salt' ), 500 );
 			await demo.click( page.getByRole( 'toolbar', { name: 'Block tools' } ).getByRole( 'button', { name: 'Options' } ), 400 );
 			await demo.click( page.getByRole( 'menuitem', { name: 'Restore from a revision…' } ), 600 );
-			const best = page.locator( '.abr-card' ).first();
+			const best = page.locator( '.axle-block-restore-card' ).first();
 			await expect( best ).toBeVisible();
 			await demo.pause( 1200 );
 			await demo.click( best.getByRole( 'button', { name: 'Show changes' } ), 300 );
-			await expect( best.locator( '.abr-diff' ) ).toBeVisible();
+			await expect( best.locator( '.axle-block-restore-diff' ) ).toBeVisible();
 			await demo.pause( 2200 );
 			await demo.click( best.getByRole( 'button', { name: 'Replace current block' } ), 300 );
 			await expect( canvas.getByText( 'Mix flour, sugar and eggs' ) ).toBeVisible();
@@ -46,15 +46,20 @@ test( 'demo: restore one block, then a deleted one', async ( { browser, request 
 
 			// A paragraph someone deleted, found by its text and put back where it was.
 			await demo.click( page.getByRole( 'region', { name: 'Editor top bar' } ).getByRole( 'button', { name: 'Options' } ), 400 );
+			// WordPress 7.2 lists the items of plugins in a "Panels" submenu.
+			const panels = page.getByRole( 'menuitem', { name: 'Panels', exact: true } );
+			if ( await panels.isVisible() ) {
+				await demo.click( panels, 400 );
+			}
 			await demo.click( page.getByRole( 'menuitem', { name: 'Restore blocks from a revision' } ), 600 );
 			await demo.type( page.getByRole( 'searchbox', { name: 'Find text in old revisions' } ), 'spoon of starter' );
-			const result = page.locator( '.abr-result' );
+			const result = page.locator( '.axle-block-restore-result' );
 			await expect( result ).toHaveCount( 1 );
 			await demo.pause( 1000 );
 			await demo.click( result.getByRole( 'button', { name: 'Show in revision' } ), 600 );
-			const missing = page.locator( '.abr-card.is-focused' );
-			await expect( missing.locator( '.abr-badge--missing' ) ).toBeVisible();
-			await demo.moveTo( missing.locator( '.abr-badge--missing' ) );
+			const missing = page.locator( '.axle-block-restore-card.is-focused' );
+			await expect( missing.locator( '.axle-block-restore-badge--missing' ) ).toBeVisible();
+			await demo.moveTo( missing.locator( '.axle-block-restore-badge--missing' ) );
 			await demo.pause( 1800 );
 			await demo.click( missing.getByRole( 'button', { name: 'Restore it here' } ), 300 );
 			await expect( page.locator( '.components-snackbar' ) ).toContainText( 'Block restored.' );

@@ -7,34 +7,36 @@
 
 namespace AryanX\Axle\BlockRestore\Cli;
 
-use AryanX\Axle\BlockRestore\Abilities;
+use AryanX\Axle\BlockRestore\Anchors;
+use AryanX\Axle\BlockRestore\BlockRevisions;
+use AryanX\Axle\BlockRestore\Unsaved;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Find and restore single blocks of a post from the command line.
  *
- * The commands do what the abilities do and run as the shell user, so they do
- * not check a logged-in user's capabilities. Paths count real blocks only, from
- * 0, separated by commas: `2` is the third top-level block, `2,0` the first
- * block inside it.
+ * The commands run as the shell user, so they do not check a logged-in user's
+ * capabilities. Only WP-CLI and the editor put blocks back: the abilities only
+ * read. Paths count real blocks only, from 0, separated by commas: `2` is the
+ * third top-level block, `2,0` the first block inside it.
  */
 final class Command {
 
 	/**
-	 * Does the work, shared with the abilities.
+	 * Reads revisions and puts blocks back.
 	 *
-	 * @var Abilities
+	 * @var BlockRevisions
 	 */
-	private Abilities $abilities;
+	private BlockRevisions $revisions;
 
 	/**
 	 * Sets up the command.
 	 *
-	 * @param Abilities $abilities The abilities, whose methods do the work.
+	 * @param BlockRevisions $revisions Reads revisions and puts blocks back.
 	 */
-	public function __construct( Abilities $abilities ) {
-		$this->abilities = $abilities;
+	public function __construct( BlockRevisions $revisions ) {
+		$this->revisions = $revisions;
 	}
 
 	/**
@@ -71,7 +73,7 @@ final class Command {
 	 * @param array<string,string> $assoc_args Flags.
 	 */
 	public function revisions( $args, $assoc_args ): void {
-		$items = $this->abilities->list_revisions(
+		$items = $this->revisions->list_revisions(
 			array(
 				'post_id' => $this->post_id( $args[0] ),
 				'limit'   => (int) ( $assoc_args['limit'] ?? 20 ),
@@ -111,7 +113,7 @@ final class Command {
 	 * @param array<string,string> $assoc_args Flags.
 	 */
 	public function autosaves( $args, $assoc_args ): void {
-		$items = $this->abilities->list_autosaves( array( 'post_id' => $this->post_id( $args[0] ) ) );
+		$items = $this->revisions->list_autosaves( array( 'post_id' => $this->post_id( $args[0] ) ) );
 		$this->print_items( $items, array( 'id', 'date', 'author', 'blocks' ), $assoc_args );
 	}
 
@@ -151,7 +153,7 @@ final class Command {
 	 * @param array<string,string> $assoc_args Flags.
 	 */
 	public function find_deleted( $args, $assoc_args ): void {
-		$items = $this->abilities->find_deleted(
+		$items = $this->revisions->find_deleted(
 			array(
 				'post_id'   => $this->post_id( $args[0] ),
 				'revisions' => (int) ( $assoc_args['revisions'] ?? 20 ),
@@ -202,7 +204,7 @@ final class Command {
 		if ( mb_strlen( $args[1] ) < 2 ) {
 			\WP_CLI::error( 'The text must be at least 2 characters.' );
 		}
-		$items = $this->abilities->find_text(
+		$items = $this->revisions->find_text(
 			array(
 				'post_id'   => $this->post_id( $args[0] ),
 				'text'      => $args[1],
@@ -253,7 +255,7 @@ final class Command {
 	 * @param array<string,string> $assoc_args Flags.
 	 */
 	public function history( $args, $assoc_args ): void {
-		$history = $this->abilities->block_history(
+		$history = $this->revisions->block_history(
 			array(
 				'post_id'   => $this->post_id( $args[0] ),
 				'path'      => $this->path( $args[1] ),
@@ -271,6 +273,9 @@ final class Command {
 	 * Puts one block from an old revision back into a post.
 	 *
 	 * Saves the post, which makes a new revision, so it can be undone.
+	 * Without --user, WP-CLI saves the rest of the post as it is. With --user,
+	 * that person's rights apply: for someone without the unfiltered_html
+	 * capability, WordPress filters the whole post, as it does in the editor.
 	 *
 	 * ## OPTIONS
 	 *
@@ -324,20 +329,141 @@ final class Command {
 			$input['target_path'] = $this->path( (string) $assoc_args['target-path'] );
 		}
 
-		$result = $this->abilities->restore_block( $input );
+		$result = $this->revisions->restore_block( $input );
 		if ( is_wp_error( $result ) ) {
 			\WP_CLI::error( $result->get_error_message() );
 		}
 
 		\WP_CLI::success(
 			sprintf(
-				'Put %1$s back into post %2$d (%3$s, new revision %4$d).',
+				'Put %1$s back into post %2$d (%3$s, new revision %4$d%5$s).',
 				$result['name'],
 				$result['post_id'],
 				$result['mode'],
-				$result['revision_id']
+				$result['revision_id'],
+				$result['footnotes'] ? sprintf( ', %d footnotes brought back', $result['footnotes'] ) : ''
 			)
 		);
+	}
+
+	/**
+	 * Lists posts with unsaved work: an autosave newer than the post's last save.
+	 *
+	 * Without --user, WP-CLI sees every autosave. With --user, only what that
+	 * person may see: their own, and other people's when they may edit other
+	 * people's posts.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--limit=<number>]
+	 * : How many posts to list at most. The site's limit applies too.
+	 * ---
+	 * default: 20
+	 * ---
+	 *
+	 * [--format=<format>]
+	 * : Output format.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 *   - count
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-block-restore unsaved
+	 *     wp axle-block-restore unsaved --user=maria --format=json
+	 *
+	 * @param string[]             $args       Positional arguments.
+	 * @param array<string,string> $assoc_args Flags.
+	 */
+	public function unsaved( $args, $assoc_args ): void {
+		unset( $args );
+		$this->print_items( Unsaved::find( (int) ( $assoc_args['limit'] ?? 20 ) ), array( 'post_id', 'title', 'author', 'date_gmt', 'autosave_id' ), $assoc_args );
+	}
+
+	/**
+	 * Lists the pages that link to anchors of a post.
+	 *
+	 * Reads the index of links, which is kept when posts are saved. Run
+	 * `anchors-index` first on a site that had many posts before the plugin.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <post>
+	 * : Post ID that holds the anchors.
+	 *
+	 * [--anchor=<anchor>]
+	 * : Only this anchor, without the #.
+	 *
+	 * [--format=<format>]
+	 * : Output format.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 *   - count
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-block-restore anchors 42
+	 *     wp axle-block-restore anchors 42 --anchor=pricing --format=json
+	 *
+	 * @param string[]             $args       Positional arguments.
+	 * @param array<string,string> $assoc_args Flags.
+	 */
+	public function anchors( $args, $assoc_args ): void {
+		$only  = isset( $assoc_args['anchor'] ) ? array( (string) $assoc_args['anchor'] ) : array();
+		$items = array();
+		foreach ( Anchors::links_to( $this->post_id( $args[0] ), $only ) as $anchor => $pages ) {
+			foreach ( $pages as $page ) {
+				$items[] = array(
+					'anchor'  => (string) $anchor,
+					'page_id' => $page['id'],
+					'title'   => $page['title'],
+					'self'    => $page['self'],
+					'link'    => $page['link'],
+				);
+			}
+		}
+		$this->print_items( $items, array( 'anchor', 'page_id', 'title', 'self', 'link' ), $assoc_args );
+	}
+
+	/**
+	 * Builds the index of links that end in an anchor, for every post, in batches.
+	 *
+	 * New and saved posts are indexed on their own. This is for the posts that
+	 * were there before, and runs in the background on its own if not run here.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-block-restore anchors-index
+	 *
+	 * @subcommand anchors-index
+	 *
+	 * @param string[]             $args       Positional arguments.
+	 * @param array<string,string> $assoc_args Flags.
+	 */
+	public function anchors_index( $args, $assoc_args ): void {
+		unset( $args, $assoc_args );
+		delete_option( Anchors::OPTION_AFTER );
+		delete_option( Anchors::OPTION_DONE );
+		$total = 0;
+		do {
+			$count  = Anchors::run_batch();
+			$total += $count;
+		} while ( ! Anchors::is_indexed() );
+		wp_clear_scheduled_hook( Anchors::CRON_EVENT );
+
+		\WP_CLI::success( sprintf( 'Indexed the links of %d posts.', $total ) );
 	}
 
 	/**

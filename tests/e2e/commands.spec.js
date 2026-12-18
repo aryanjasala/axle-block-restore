@@ -20,7 +20,7 @@ test.describe( 'Axle Block Restore: command palette', () => {
 		};
 		const opened = await page.evaluate( () => {
 			window.robOpened = [];
-			window.wp.hooks.addAction( 'axleBlockRestore.opened', 'abr-e2e', ( details ) => window.robOpened.push( details ) );
+			window.wp.hooks.addAction( 'axleBlockRestore.opened', 'axle-block-restore-e2e', ( details ) => window.robOpened.push( details ) );
 			return true;
 		} );
 		expect( opened ).toBe( true );
@@ -31,7 +31,7 @@ test.describe( 'Axle Block Restore: command palette', () => {
 
 		await run( 'Restore blocks from a revision' );
 		const modal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } );
-		await expect( modal.locator( '.abr-revision' ).first() ).toBeVisible();
+		await expect( modal.locator( '.axle-block-restore-revision' ).first() ).toBeVisible();
 		await page.keyboard.press( 'Escape' );
 		await expect( modal ).toHaveCount( 0 );
 
@@ -39,7 +39,7 @@ test.describe( 'Axle Block Restore: command palette', () => {
 		await page.evaluate( ( id ) => window.wp.data.dispatch( 'core/block-editor' ).selectBlock( id ), clientId );
 		await run( 'Restore selected block from a revision' );
 		const blockModal = page.getByRole( 'dialog', { name: /^(Restore this .* from a revision|Restore blocks from a revision|History of this .*|Removed blocks|Copy from another post)$/ } );
-		await expect( blockModal.locator( '.abr-card' ).first() ).toContainText( 'Flour, sugar, eggs.' );
+		await expect( blockModal.locator( '.axle-block-restore-card' ).first() ).toContainText( 'Flour, sugar, eggs.' );
 		await page.keyboard.press( 'Escape' );
 		await expect( blockModal ).toHaveCount( 0 );
 
@@ -53,7 +53,7 @@ test.describe( 'Axle Block Restore: command palette', () => {
 		// A filter can add or drop palette entries.
 		await page.keyboard.press( 'Escape' );
 		await expect( page.getByRole( 'dialog', { name: /^Restore/ } ) ).toHaveCount( 0 );
-		await page.evaluate( () => window.wp.hooks.addFilter( 'axleBlockRestore.commands', 'abr-e2e', ( list ) => list.filter( ( command ) => 'axle-block-restore/search' !== command.name ) ) );
+		await page.evaluate( () => window.wp.hooks.addFilter( 'axleBlockRestore.commands', 'axle-block-restore-e2e', ( list ) => list.filter( ( command ) => 'axle-block-restore/search' !== command.name ) ) );
 		await expect( await palette( 'Find text in old revisions' ) ).toHaveCount( 0 );
 	} );
 } );

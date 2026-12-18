@@ -7,8 +7,8 @@
 
 namespace AryanX\Axle\BlockRestore\Tests\Unit;
 
-use AryanX\Axle\BlockRestore\Abilities;
 use AryanX\Axle\BlockRestore\Autosaves;
+use AryanX\Axle\BlockRestore\BlockRevisions;
 use AryanX\Axle\BlockRestore\Plugin;
 use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
@@ -31,7 +31,15 @@ final class AutosavesTest extends TestCase {
 				),
 			)
 		);
-		Functions\when( 'get_post' )->justReturn( new \WP_Post( array( 'ID' => 7, 'post_type' => 'post' ) ) );
+		Functions\when( 'get_post' )->justReturn(
+			new \WP_Post(
+				array(
+					'ID'                => 7,
+					'post_type'         => 'post',
+					'post_modified_gmt' => '2026-11-20 08:00:00',
+				)
+			)
+		);
 	}
 
 	/**
@@ -47,15 +55,17 @@ final class AutosavesTest extends TestCase {
 		);
 	}
 
-	private function autosave( int $author = 9 ): \WP_Post {
+	private function autosave( int $author = 9, string $when = '2026-11-20 09:00:00' ): \WP_Post {
 		return new \WP_Post(
 			array(
-				'ID'            => 70,
-				'post_type'     => 'revision',
-				'post_parent'   => 7,
-				'post_author'   => $author,
-				'post_date_gmt' => '2026-11-20 09:00:00',
-				'post_content'  => '<!-- wp:paragraph --><p>Maria unsaved</p><!-- /wp:paragraph -->',
+				'ID'                => 70 + $author,
+				'post_type'         => 'revision',
+				'post_name'         => '7-autosave-v1',
+				'post_parent'       => 7,
+				'post_author'       => $author,
+				'post_date_gmt'     => $when,
+				'post_modified_gmt' => $when,
+				'post_content'      => '<!-- wp:paragraph --><p>Maria unsaved</p><!-- /wp:paragraph -->',
 			)
 		);
 	}
@@ -102,6 +112,7 @@ final class AutosavesTest extends TestCase {
 
 	public function test_the_list_is_empty_for_somebody_who_may_not_see_it(): void {
 		$this->user_can( array( 'edit_posts', 'edit_post' ) );
+		Functions\expect( 'get_posts' )->never();
 		Functions\expect( 'wp_get_post_revisions' )->never();
 
 		$this->assertSame( array(), Autosaves::for_post( 7 ) );
@@ -111,7 +122,7 @@ final class AutosavesTest extends TestCase {
 		$this->user_can( array( 'edit_posts', 'edit_post', 'edit_others_posts' ) );
 		Functions\when( 'wp_is_post_autosave' )->justReturn( 7 );
 		Functions\when( 'get_userdata' )->justReturn( (object) array( 'display_name' => 'Maria' ) );
-		Functions\when( 'wp_get_post_revisions' )->justReturn( array( $this->autosave( 5 ), $this->autosave( 9 ) ) );
+		Functions\when( 'get_posts' )->justReturn( array( $this->autosave( 5 ), $this->autosave( 9 ) ) );
 		Actions\expectDone( 'axle_block_restore_autosaves_listed' )->once();
 
 		$items = Autosaves::for_post( 7 );
@@ -121,12 +132,57 @@ final class AutosavesTest extends TestCase {
 		$this->assertSame( 9, $items[0]['author_id'] );
 	}
 
-	public function test_the_ability_to_restore_refuses_an_autosave_the_person_may_not_see(): void {
+	public function test_the_list_asks_for_autosaves_by_name_instead_of_reading_every_revision(): void {
+		$this->user_can( array( 'edit_posts', 'edit_post', 'edit_others_posts' ) );
+		Functions\when( 'wp_is_post_autosave' )->justReturn( 7 );
+		Functions\when( 'get_userdata' )->justReturn( (object) array( 'display_name' => 'Maria' ) );
+		Functions\expect( 'wp_get_post_revisions' )->never();
+		Functions\expect( 'get_posts' )
+			->once()
+			->andReturnUsing(
+				function ( array $args ): array {
+					$this->assertSame( 'revision', $args['post_type'] );
+					$this->assertSame( 7, $args['post_parent'] );
+					$this->assertSame( array( '7-autosave-v1' ), $args['post_name__in'] );
+					$this->assertSame( array( 5 ), $args['author__not_in'] );
+					$this->assertLessThanOrEqual( 21, $args['posts_per_page'] );
+
+					return array( $this->autosave( 9 ) );
+				}
+			);
+
+		$this->assertCount( 1, Autosaves::for_post( 7 ) );
+	}
+
+	public function test_an_autosave_older_than_the_last_save_of_the_post_is_not_listed(): void {
+		$this->user_can( array( 'edit_posts', 'edit_post', 'edit_others_posts' ) );
+		Functions\when( 'wp_is_post_autosave' )->justReturn( 7 );
+		Functions\when( 'get_userdata' )->justReturn( (object) array( 'display_name' => 'Maria' ) );
+		// The post was saved at 08:00. One autosave is from before that save, one from after.
+		Functions\when( 'get_posts' )->justReturn( array( $this->autosave( 9, '2026-11-20 09:00:00' ), $this->autosave( 11, '2026-11-20 07:00:00' ) ) );
+
+		$items = Autosaves::for_post( 7 );
+
+		$this->assertCount( 1, $items );
+		$this->assertSame( 9, $items[0]['author_id'] );
+	}
+
+	public function test_a_site_can_list_autosaves_older_than_the_last_save_too(): void {
+		$this->user_can( array( 'edit_posts', 'edit_post', 'edit_others_posts' ) );
+		Functions\when( 'wp_is_post_autosave' )->justReturn( 7 );
+		Functions\when( 'get_userdata' )->justReturn( (object) array( 'display_name' => 'Maria' ) );
+		Functions\when( 'get_posts' )->justReturn( array( $this->autosave( 11, '2026-11-20 07:00:00' ) ) );
+		Filters\expectApplied( 'axle_block_restore_autosaves_include_older' )->once()->andReturn( true );
+
+		$this->assertCount( 1, Autosaves::for_post( 7 ) );
+	}
+
+	public function test_a_restore_refuses_an_autosave_the_person_may_not_see(): void {
 		Functions\when( 'wp_get_post_revision' )->justReturn( $this->autosave( 9 ) );
 		Functions\when( 'wp_is_post_autosave' )->justReturn( 7 );
 		$this->user_can( array( 'edit_posts', 'edit_post' ) );
 
-		$result = ( new Abilities() )->restore_block(
+		$result = ( new BlockRevisions() )->restore_block(
 			array(
 				'post_id'     => 7,
 				'revision_id' => 70,
@@ -138,12 +194,31 @@ final class AutosavesTest extends TestCase {
 		$this->assertSame( 'axle_block_restore_revision', $result->get_error_code() );
 	}
 
-	public function test_the_autosave_ability_needs_the_capability(): void {
-		$this->user_can( array( 'edit_posts', 'edit_post' ) );
-		$this->assertFalse( ( new Abilities() )->can_see_autosaves( array( 'post_id' => 7 ) ) );
-
+	public function test_the_abilities_leave_other_peoples_autosaves_out_even_for_an_editor(): void {
 		$this->user_can( array( 'edit_posts', 'edit_post', 'edit_others_posts' ) );
-		$this->assertTrue( ( new Abilities() )->can_see_autosaves( array( 'post_id' => 7 ) ) );
+		Functions\when( 'wp_is_post_autosave' )->justReturn( 7 );
+		Functions\expect( 'wp_get_post_revisions' )->never();
+
+		Functions\expect( 'get_posts' )->never();
+
+		$abilities = new BlockRevisions( false );
+		$this->assertSame( array(), $abilities->list_autosaves( array( 'post_id' => 7 ) ) );
+		$this->assertFalse( $abilities->may_read( $this->autosave( 9 ) ) );
+		$this->assertTrue( $abilities->may_read( $this->autosave( 5 ) ) );
+
+		// WP-CLI and the editor still read them for people allowed to see them.
+		$this->assertTrue( ( new BlockRevisions() )->may_read( $this->autosave( 9 ) ) );
+	}
+
+	public function test_the_abilities_list_no_revision_that_is_somebody_elses_autosave(): void {
+		$this->user_can( array( 'edit_posts', 'edit_post', 'edit_others_posts' ) );
+		Functions\when( 'wp_is_post_autosave' )->justReturn( 7 );
+		Functions\when( 'wp_get_post_revisions' )->justReturn( array( $this->autosave( 9 ) ) );
+		Functions\when( 'get_userdata' )->justReturn( (object) array( 'display_name' => 'Maria' ) );
+		Functions\when( 'parse_blocks' )->justReturn( array() );
+
+		$this->assertSame( array(), ( new BlockRevisions( false ) )->list_revisions( array( 'post_id' => 7 ) ) );
+		$this->assertCount( 1, ( new BlockRevisions() )->list_revisions( array( 'post_id' => 7 ) ) );
 	}
 
 	public function test_taking_a_site_editor_type_out_of_its_filter_takes_it_out_of_the_abilities_too(): void {

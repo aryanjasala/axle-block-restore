@@ -58,6 +58,11 @@ final class PostSearchTest extends TestCase {
 		);
 		Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
 		Functions\when( 'get_post_status' )->justReturn( 'draft' );
+		Functions\when( 'get_post_status_object' )->alias(
+			static function ( $status ) {
+				return 'draft' === $status ? (object) array( 'label' => 'Draft' ) : null;
+			}
+		);
 		Functions\when( 'get_post_modified_time' )->justReturn( '2026-11-12T10:00:00+00:00' );
 	}
 
@@ -102,7 +107,8 @@ final class PostSearchTest extends TestCase {
 
 		$this->assertSame( array( 3, 5 ), array_column( $items, 'id' ) );
 		$this->assertSame( 'Title & 3', $items[0]['title'] );
-		$this->assertSame( array( 'id', 'title', 'type', 'type_label', 'status', 'modified', 'rest_base', 'rest_namespace' ), array_keys( $items[0] ) );
+		$this->assertSame( array( 'id', 'title', 'type', 'type_label', 'status', 'status_label', 'modified', 'rest_base', 'rest_namespace' ), array_keys( $items[0] ) );
+		$this->assertSame( 'Draft', $items[0]['status_label'] );
 		$this->assertSame( 'relevance', \WP_Query::$made[0]['orderby'] );
 		$this->assertSame( array( 'post' ), \WP_Query::$made[0]['post_type'] );
 	}

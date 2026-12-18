@@ -53,4 +53,39 @@ final class DeepLinkTest extends TestCase {
 		$this->assertNull( DeepLink::redirect_url( array( 'axle-block-restore' => 'history', 'axle-revision' => '345' ) ) );
 		$this->assertNull( DeepLink::redirect_url( array( 'axle-block-restore' => 'history', 'path' => '2' ) ) );
 	}
+
+	public function test_the_redirect_keeps_every_other_argument_of_the_link(): void {
+		$_GET = array(
+			'post'               => '12',
+			'action'             => 'edit',
+			'axle-block-restore' => 'history',
+			'revision'           => '345',
+			'path'               => '2',
+			'lang'               => 'de',
+			'classic-editor'     => '',
+			'utm_source'         => 'mail',
+		);
+		Functions\when( 'wp_unslash' )->returnArg();
+		Functions\when( 'sanitize_text_field' )->alias(
+			static function ( $text ) {
+				return trim( (string) $text );
+			}
+		);
+		Functions\expect( 'wp_safe_redirect' )
+			->once()
+			->andReturnUsing(
+				static function ( $url ) {
+					throw new \RuntimeException( $url );
+				}
+			);
+
+		try {
+			( new DeepLink() )->maybe_redirect();
+			$this->fail( 'The link was not redirected.' );
+		} catch ( \RuntimeException $redirect ) {
+			$this->assertSame( 'https://example.test/wp-admin/post.php?post=12&action=edit&axle-block-restore=history&path=2&lang=de&classic-editor=&utm_source=mail&axle-revision=345', $redirect->getMessage() );
+		} finally {
+			$_GET = array();
+		}
+	}
 }

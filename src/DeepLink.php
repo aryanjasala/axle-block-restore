@@ -34,14 +34,8 @@ final class DeepLink implements Service {
 	 */
 	public function maybe_redirect(): void {
 		// A link is read-only navigation: nothing is changed, so there is no nonce to check.
-		$query = array();
-		foreach ( array( self::QUERY_ARG, 'revision', 'post', 'action', 'path', 'anchor', 'clientId' ) as $key ) {
-			if ( isset( $_GET[ $key ] ) && is_string( $_GET[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				$query[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			}
-		}
-
-		$url = self::redirect_url( $query );
+		// Every argument goes along (a language, the classic editor, tracking), only `revision` is renamed.
+		$url = self::redirect_url( Request::all() );
 		if ( null !== $url ) {
 			wp_safe_redirect( $url );
 			exit;

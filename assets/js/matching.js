@@ -3,6 +3,9 @@
  *
  * No WordPress dependencies, so the same file runs in the editor (as
  * window.axleBlockRestore.matching) and in Node unit tests (as a module).
+ *
+ * @param {Object}   root    The global object in a browser.
+ * @param {Function} factory Builds the helpers.
  */
 ( function ( root, factory ) {
 	if ( typeof module === 'object' && module.exports ) {
@@ -34,6 +37,24 @@
 			} )
 			.replace( /\s+/g, ' ' )
 			.trim();
+	}
+
+	// Scripts written without spaces between words: Thai, Japanese kana, Chinese and Korean.
+	var UNSPACED = /[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/;
+
+	/**
+	 * How many words a text has. A long run of a script written without spaces counts one word per two characters.
+	 *
+	 * @param {string} text Text.
+	 * @return {number} Words.
+	 */
+	function wordCount( text ) {
+		return String( text || '' )
+			.split( /\s+/ )
+			.filter( Boolean )
+			.reduce( function ( total, part ) {
+				return total + ( part.length > 4 && UNSPACED.test( part ) ? Math.ceil( part.length / 2 ) : 1 );
+			}, 0 );
 	}
 
 	/**
@@ -86,7 +107,7 @@
 	 * similarity to the current block.
 	 *
 	 * @param {Array<{name: string, path: number[], text: string, print: string}>} candidates Blocks in the revision.
-	 * @param {{name: string, path: number[], text: string, print: string}}       target     The block in the editor.
+	 * @param {{name: string, path: number[], text: string, print: string}}        target     The block in the editor.
 	 * @return {Array<Object>} Candidates of the same type, each with `same` and `score`, best first.
 	 */
 	function rankCandidates( candidates, target ) {
@@ -109,29 +130,236 @@
 	}
 
 	/**
+	 * Pairs of equal entries of two lists that keep their order, as many as possible (the longest common subsequence).
+	 *
+	 * Very long lists fall back to taking equal entries in order as they come, so the work stays small.
+	 *
+	 * @param {string[]} a First list.
+	 * @param {string[]} b Second list.
+	 * @return {Array<number[]>} Index pairs [i, j], in order.
+	 */
+	function commonPairs( a, b ) {
+		var pairs = [];
+		var table = [];
+		var i;
+		var j;
+		var from = 0;
+
+		if ( a.length * b.length > MAX_DIFF_CELLS ) {
+			a.forEach( function ( value, index ) {
+				var at = b.indexOf( value, from );
+				if ( at !== -1 ) {
+					pairs.push( [ index, at ] );
+					from = at + 1;
+				}
+			} );
+			return pairs;
+		}
+
+		for ( i = 0; i <= a.length; i++ ) {
+			table.push( new Array( b.length + 1 ).fill( 0 ) );
+		}
+		for ( i = a.length - 1; i >= 0; i-- ) {
+			for ( j = b.length - 1; j >= 0; j-- ) {
+				table[ i ][ j ] = a[ i ] === b[ j ] ? table[ i + 1 ][ j + 1 ] + 1 : Math.max( table[ i + 1 ][ j ], table[ i ][ j + 1 ] );
+			}
+		}
+		i = 0;
+		j = 0;
+		while ( i < a.length && j < b.length ) {
+			if ( a[ i ] === b[ j ] ) {
+				pairs.push( [ i, j ] );
+				i++;
+				j++;
+			} else if ( table[ i + 1 ][ j ] >= table[ i ][ j + 1 ] ) {
+				i++;
+			} else {
+				j++;
+			}
+		}
+
+		return pairs;
+	}
+
+	/**
+	 * Finds each top-level block of a revision in the post as it is now.
+	 *
+	 * Blocks have no stable IDs between saves, so a block is never compared
+	 * with whatever sits at its old index. Identical blocks pair first, in
+	 * order, then identical blocks that moved. Between two identical
+	 * neighbours, a block of the same type pairs when its text is alike enough,
+	 * or a little alike and at the same place in that stretch (blocks without
+	 * text only at the same place). Last, an edited block that moved further
+	 * pairs when its text is alike enough. Each block now pairs once at most.
+	 *
+	 * @param {Array<{name: string, text: string, print: string}>} revisionItems Top-level blocks of the revision.
+	 * @param {Array<{name: string, text: string, print: string}>} currentItems  Top-level blocks in the editor.
+	 * @param {{similarity: number, positionSimilarity: number}}   [options]     Thresholds, as for the block history.
+	 * @return {{pairs: Array<{status: string, current: number}>, unmatched: number[]}} Per revision block: "same", "changed" or "missing", and the index of its block now (-1 when missing). `unmatched`: indexes of blocks now that are not in the revision.
+	 */
+	function pairBlocks( revisionItems, currentItems, options ) {
+		var settings = historySettings( options );
+		var textOf = function ( item ) {
+			return 'string' === typeof item.text ? item.text : '';
+		};
+		var a = revisionItems.map( function ( item ) {
+			return item.print;
+		} );
+		var b = currentItems.map( function ( item ) {
+			return item.print;
+		} );
+		var pairs = revisionItems.map( function () {
+			return { status: 'missing', current: -1 };
+		} );
+		var claimed = currentItems.map( function () {
+			return false;
+		} );
+		var anchors = commonPairs( a, b );
+		var oldAt = 0;
+		var curAt = 0;
+
+		function take( i, j, status ) {
+			pairs[ i ] = { status: status, current: j };
+			claimed[ j ] = true;
+		}
+
+		// Pairs edited blocks among some revision blocks and some blocks now, best pair first.
+		function pairEdited( oldIndexes, curIndexes, local ) {
+			var candidates = [];
+
+			oldIndexes.forEach( function ( i, oldOffset ) {
+				var item = revisionItems[ i ];
+				var sameType = curIndexes.filter( function ( j ) {
+					return currentItems[ j ].name === item.name;
+				} );
+				var onlyOne =
+					1 === sameType.length &&
+					1 ===
+						oldIndexes.filter( function ( k ) {
+							return revisionItems[ k ].name === item.name;
+						} ).length;
+
+				curIndexes.forEach( function ( j, curOffset ) {
+					var other = currentItems[ j ];
+					var alike;
+					var samePlace;
+					var accepted;
+
+					if ( other.name !== item.name ) {
+						return;
+					}
+					alike = similarity( textOf( item ), textOf( other ) );
+					samePlace = local && ( oldOffset === curOffset || onlyOne );
+					if ( '' === textOf( item ) && '' === textOf( other ) ) {
+						accepted = samePlace;
+					} else {
+						accepted = alike >= settings.similarity || ( samePlace && alike >= settings.positionSimilarity );
+					}
+					if ( accepted ) {
+						candidates.push( { i: i, j: j, score: alike + ( samePlace ? 0.3 : 0 ), distance: Math.abs( oldOffset - curOffset ) } );
+					}
+				} );
+			} );
+
+			candidates
+				.sort( function ( x, y ) {
+					return y.score - x.score || x.distance - y.distance || x.i - y.i;
+				} )
+				.forEach( function ( candidate ) {
+					if ( -1 === pairs[ candidate.i ].current && ! claimed[ candidate.j ] ) {
+						take( candidate.i, candidate.j, 'changed' );
+					}
+				} );
+		}
+
+		// Indexes from `from` up to `to` that are not paired yet, in the revision or now.
+		function unpaired( inRevision, from, to ) {
+			var out = [];
+			var k;
+			for ( k = from; k < to; k++ ) {
+				if ( inRevision ? -1 === pairs[ k ].current : ! claimed[ k ] ) {
+					out.push( k );
+				}
+			}
+			return out;
+		}
+
+		anchors.forEach( function ( pair ) {
+			take( pair[ 0 ], pair[ 1 ], 'same' );
+		} );
+
+		// Identical blocks that moved: the nearest copy that is still free.
+		revisionItems.forEach( function ( item, i ) {
+			var best = -1;
+			if ( -1 !== pairs[ i ].current ) {
+				return;
+			}
+			b.forEach( function ( print, j ) {
+				if ( print === a[ i ] && ! claimed[ j ] && ( -1 === best || Math.abs( j - i ) < Math.abs( best - i ) ) ) {
+					best = j;
+				}
+			} );
+			if ( -1 !== best ) {
+				take( i, best, 'same' );
+			}
+		} );
+
+		// Edited blocks between the same two identical neighbours.
+		anchors.concat( [ [ revisionItems.length, currentItems.length ] ] ).forEach( function ( bound ) {
+			pairEdited( unpaired( true, oldAt, bound[ 0 ] ), unpaired( false, curAt, bound[ 1 ] ), true );
+			oldAt = bound[ 0 ] + 1;
+			curAt = bound[ 1 ] + 1;
+		} );
+
+		// Edited blocks that moved past a neighbour.
+		pairEdited( unpaired( true, 0, revisionItems.length ), unpaired( false, 0, currentItems.length ), false );
+
+		return {
+			pairs: pairs,
+			unmatched: unpaired( false, 0, currentItems.length ),
+		};
+	}
+
+	/**
 	 * Compares a revision's top-level blocks with the post as it is now.
 	 *
-	 * "same": an identical block exists now. "changed": the block now at that
-	 * position has the same type but different content. "missing": neither,
-	 * so the block was deleted or moved and changed.
+	 * "same": an identical block exists now. "changed": the same block is in
+	 * the post now with other content. "missing": it is not, so it was deleted.
+	 * See pairBlocks() for how a block is found again.
 	 *
-	 * @param {Array<{name: string, print: string}>} revisionItems Top-level blocks of the revision.
-	 * @param {Array<{name: string, print: string}>} currentItems  Top-level blocks in the editor.
+	 * @param {Array<{name: string, text: string, print: string}>} revisionItems Top-level blocks of the revision.
+	 * @param {Array<{name: string, text: string, print: string}>} currentItems  Top-level blocks in the editor.
 	 * @return {string[]} One status per revision block.
 	 */
 	function classify( revisionItems, currentItems ) {
-		var currentPrints = new Set(
-			currentItems.map( function ( item ) {
-				return item.print;
-			} )
-		);
-
-		return revisionItems.map( function ( item, index ) {
-			if ( currentPrints.has( item.print ) ) {
-				return 'same';
-			}
-			return currentItems[ index ] && currentItems[ index ].name === item.name ? 'changed' : 'missing';
+		return pairBlocks( revisionItems, currentItems ).pairs.map( function ( pair ) {
+			return pair.status;
 		} );
+	}
+
+	/**
+	 * Where a revision block that is missing now goes back: after the nearest earlier block that is still there, else before the nearest later one.
+	 *
+	 * @param {Array<{current: number}>} pairs        Result of pairBlocks().pairs.
+	 * @param {number}                   index        Index of the missing block in the revision.
+	 * @param {number}                   currentCount How many top-level blocks there are now.
+	 * @return {number} Index to insert at, in the post now.
+	 */
+	function insertionIndex( pairs, index, currentCount ) {
+		var k;
+
+		for ( k = index - 1; k >= 0; k-- ) {
+			if ( pairs[ k ].current >= 0 ) {
+				return pairs[ k ].current + 1;
+			}
+		}
+		for ( k = index + 1; k < pairs.length; k++ ) {
+			if ( pairs[ k ].current >= 0 ) {
+				return pairs[ k ].current;
+			}
+		}
+
+		return Math.min( index, currentCount );
 	}
 
 	/**
@@ -346,8 +574,8 @@
 	 *
 	 * @param {{name: string, attributes: Object, innerBlocks: Array}} current Block in the editor.
 	 * @param {{name: string, attributes: Object, innerBlocks: Array}} old     Block in the revision.
-	 * @param {string}                                                   mode    "replace", "content" or "style".
-	 * @param {function(string): string}                                 roleFor Role of an attribute name.
+	 * @param {string}                                                 mode    "replace", "content" or "style".
+	 * @param {function(string): string}                               roleFor Role of an attribute name.
 	 * @return {{name: string, attributes: Object, innerBlocks: Array}} Result, sharing inner blocks with the inputs.
 	 */
 	function mergeBlock( current, old, mode, roleFor ) {
@@ -459,7 +687,7 @@
 				var k;
 
 				for ( i = oldAt; i < anchor[ 0 ]; i++ ) {
-					for ( k = pointer; k < anchor[ 1 ] && curList[ k ].name !== oldList[ i ].name; k++ ) {} // eslint-disable-line no-empty
+					for ( k = pointer; k < anchor[ 1 ] && curList[ k ].name !== oldList[ i ].name; k++ ) {}
 					if ( k < anchor[ 1 ] ) {
 						for ( j = pointer; j < k; j++ ) {
 							out.push( { type: 'removed', curBlock: curList[ j ], curPath: curBase.concat( j ) } );
@@ -532,7 +760,7 @@
 	 * Finds text in revisions. Identical blocks in several revisions are grouped.
 	 *
 	 * @param {Array<{id: number, items: Array<{path: number[], name: string, text: string}>}>} revisions Newest first.
-	 * @param {string} query Text to find, at least 2 characters.
+	 * @param {string}                                                                          query     Text to find, at least 2 characters.
 	 * @return {Array<{text: string, name: string, path: number[], revisionIds: number[]}>} Matches, newest revision first.
 	 */
 	function search( revisions, query ) {
@@ -834,9 +1062,9 @@
 	 * text only match at the same place.
 	 *
 	 * @param {Array<{name: string, path: number[], text: string, print: string}>} items    Blocks of the revision, nested ones too.
-	 * @param {{name: string, path: number[], text: string, print: string}}       tracked  Block to find.
-	 * @param {{similarity: number, positionSimilarity: number}}                  settings Thresholds.
-	 * @param {Array}                                                             [newer]  Blocks of the next newer version of the post. With copies of the block there, an identical block elsewhere may be a twin, so an edited block at the same place wins.
+	 * @param {{name: string, path: number[], text: string, print: string}}        tracked  Block to find.
+	 * @param {{similarity: number, positionSimilarity: number}}                   settings Thresholds.
+	 * @param {Array}                                                              [newer]  Blocks of the next newer version of the post. With copies of the block there, an identical block elsewhere may be a twin, so an edited block at the same place wins.
 	 * @return {Object|null} Item of the revision.
 	 */
 	function findCounterpart( items, tracked, settings, newer ) {
@@ -902,8 +1130,8 @@
 	/**
 	 * Starts following a block back through revisions.
 	 *
-	 * @param {{name: string, path: number[], text: string, print: string, block: Object}} target The block as it is in the editor now.
-	 * @param {Array}                                                                   [items] Every block in the editor now, nested ones too. Helps tell copies of a block apart.
+	 * @param {{name: string, path: number[], text: string, print: string, block: Object}} target  The block as it is in the editor now.
+	 * @param {Array}                                                                      [items] Every block in the editor now, nested ones too. Helps tell copies of a block apart.
 	 * @return {{target: Object, tracked: Object, newer: Array, steps: Array}} Timeline with no revisions looked through yet.
 	 */
 	function startTimeline( target, items ) {
@@ -918,9 +1146,9 @@
 	 * block was not in the post then, and the search goes on from the last
 	 * version found, in case it comes back in an older revision.
 	 *
-	 * @param {{target: Object, tracked: Object, steps: Array}} timeline  Result of startTimeline() or an earlier call.
+	 * @param {{target: Object, tracked: Object, steps: Array}}                               timeline  Result of startTimeline() or an earlier call.
 	 * @param {Array<{id: *, when: string, author: string, autosave: boolean, items: Array}>} revisions Next older revisions, newest first. Each item is `{name, path, text, print, block}`.
-	 * @param {{similarity: number, positionSimilarity: number}} [options] Thresholds.
+	 * @param {{similarity: number, positionSimilarity: number}}                              [options] Thresholds.
 	 * @return {{target: Object, tracked: Object, steps: Array}} Timeline including the new revisions.
 	 */
 	function advanceTimeline( timeline, revisions, options ) {
@@ -945,8 +1173,8 @@
 	/**
 	 * What differs between two versions of a block.
 	 *
-	 * @param {{text: string, block: Object}|null} before   Older version.
-	 * @param {{text: string, block: Object}|null} after    Newer version.
+	 * @param {{text: string, block: Object}|null} before    Older version.
+	 * @param {{text: string, block: Object}|null} after     Newer version.
 	 * @param {function(string): string}           [roleFor] Role of an attribute. Content attributes are left out when the text changed, because the text already shows them.
 	 * @return {{text: boolean, attributes: string[], inner: {added: number, removed: number, changed: number}|null}|null} Null when either version is missing.
 	 */
@@ -986,7 +1214,7 @@
 	 * when it differs from the newest save, with `revisionId` "current".
 	 * Saves that did not change the block are counted in `revisionIds`, not listed.
 	 *
-	 * @param {{target: Object, steps: Array}} timeline Result of advanceTimeline().
+	 * @param {{target: Object, steps: Array}} timeline  Result of advanceTimeline().
 	 * @param {function(string): string}       [roleFor] Role of an attribute, for describeChange().
 	 * @return {Array<{type: string, revisionId: *, revisionIds: Array<*>, when: string, author: string, autosave: boolean, item: Object|null, previous: Object|null, change: Object|null}>} Entries.
 	 */
@@ -1004,7 +1232,13 @@
 
 				if ( step.match ) {
 					if ( ! present ) {
-						entries.push( Object.assign( base, { type: lastSeen ? 'readded' : 0 === index ? 'first' : 'added', item: step.match, previous: lastSeen, change: describeChange( lastSeen, step.match, roleFor ) } ) );
+						var type = 'added';
+						if ( lastSeen ) {
+							type = 'readded';
+						} else if ( 0 === index ) {
+							type = 'first';
+						}
+						entries.push( Object.assign( base, { type: type, item: step.match, previous: lastSeen, change: describeChange( lastSeen, step.match, roleFor ) } ) );
 					} else if ( present.print !== step.match.print ) {
 						entries.push( Object.assign( base, { type: 'edited', item: step.match, previous: present, change: describeChange( present, step.match, roleFor ) } ) );
 					} else {
@@ -1019,8 +1253,14 @@
 			} );
 
 		if ( ! present || present.print !== timeline.target.print ) {
+			var lastType = 'added';
+			if ( present ) {
+				lastType = 'edited';
+			} else if ( lastSeen ) {
+				lastType = 'readded';
+			}
 			entries.push( {
-				type: present ? 'edited' : lastSeen ? 'readded' : 'added',
+				type: lastType,
 				revisionId: 'current',
 				revisionIds: [],
 				when: '',
@@ -1038,8 +1278,8 @@
 	/**
 	 * Every value of the attributes that hold an HTML id (such as a block's anchor), in some blocks and what is inside them.
 	 *
-	 * @param {Object[]}                      blocks     Blocks.
-	 * @param {function(string): string[]}    anchorKeys Attribute names that hold an HTML id, for a block type. Default `anchor`.
+	 * @param {Object[]}                   blocks     Blocks.
+	 * @param {function(string): string[]} anchorKeys Attribute names that hold an HTML id, for a block type. Default `anchor`.
 	 * @return {Set<string>} Ids in use.
 	 */
 	function collectAnchors( blocks, anchorKeys ) {
@@ -1070,9 +1310,9 @@
 	 * of the copy are added to `taken`, so two copies in a row stay apart too.
 	 * The block given is not changed.
 	 *
-	 * @param {{name: string, attributes: Object, innerBlocks: Array}} block      Block, with its inner blocks.
-	 * @param {Set<string>}                                           taken      Ids already in the post. Changed.
-	 * @param {function(string): string[]}                            [anchorKeys] Attribute names that hold an HTML id, for a block type. Default `anchor`.
+	 * @param {{name: string, attributes: Object, innerBlocks: Array}} block        Block, with its inner blocks.
+	 * @param {Set<string>}                                            taken        Ids already in the post. Changed.
+	 * @param {function(string): string[]}                             [anchorKeys] Attribute names that hold an HTML id, for a block type. Default `anchor`.
 	 * @return {{name: string, attributes: Object, innerBlocks: Array}} Copy.
 	 */
 	function uniqueAnchors( block, taken, anchorKeys ) {
@@ -1141,21 +1381,21 @@
 	 * position, numbers separated by commas), `anchor` (the block's HTML anchor) and `clientId`.
 	 * Anything that is not valid is left out, so a damaged link still opens the window.
 	 *
-	 * @param {string} search Query string, with or without the leading "?".
+	 * @param {string} query Query string, with or without the leading "?".
 	 * @return {{revision: number, path: number[], anchor: string, clientId: string}|null} What to open, or null when the address is not a history link.
 	 */
-	function parseDeepLink( search ) {
-		var params = new URLSearchParams( String( search || '' ) );
-	var revisionText = String( params.get( 'axle-revision' ) || params.get( 'revision' ) || '' ).trim();
-	var revision = parseInt( revisionText, 10 );
+	function parseDeepLink( query ) {
+		var params = new URLSearchParams( String( query || '' ) );
+		if ( 'history' !== params.get( 'axle-block-restore' ) ) {
+			return null;
+		}
+
+		var revisionText = String( params.get( 'axle-revision' ) || params.get( 'revision' ) || '' ).trim();
+		var revision = parseInt( revisionText, 10 );
 		var pathText = String( params.get( 'path' ) || '' );
 		var path = /^\d{1,6}(,\d{1,6}){0,19}$/.test( pathText ) ? pathText.split( ',' ).map( Number ) : [];
 		var anchor = String( params.get( 'anchor' ) || '' ).trim().slice( 0, 200 );
 		var clientId = String( params.get( 'clientId' ) || '' );
-
-		if ( 'history' !== params.get( 'axle-block-restore' ) ) {
-			return null;
-		}
 
 		return {
 			revision: revision > 0 && String( revision ) === revisionText ? revision : 0,
@@ -1165,12 +1405,139 @@
 		};
 	}
 
+	/**
+	 * Footnote IDs a piece of block markup refers to, in order, each once.
+	 *
+	 * @param {string} markup Serialized block markup.
+	 * @return {string[]} IDs from the `data-fn` attributes.
+	 */
+	function footnoteIds( markup ) {
+		var ids = [];
+		var pattern = /data-fn="([^"]+)"/g;
+		var found;
+
+		while ( ( found = pattern.exec( String( markup || '' ) ) ) ) {
+			if ( ids.indexOf( found[ 1 ] ) === -1 ) {
+				ids.push( found[ 1 ] );
+			}
+		}
+
+		return ids;
+	}
+
+	/**
+	 * The post's footnotes plus the ones it does not have yet. A note the post has is never changed, unless its text is empty.
+	 *
+	 * @param {string}   currentJson The `footnotes` meta value now: a JSON list of { id, content }.
+	 * @param {Object[]} added       Notes to bring back, each { id, content }.
+	 * @return {{json: string, added: Object[]}} The new meta value, and the notes that were really added.
+	 */
+	function mergeFootnotes( currentJson, added ) {
+		var notes = [];
+		var parsed;
+
+		try {
+			parsed = JSON.parse( currentJson || '[]' );
+		} catch {
+			parsed = [];
+		}
+		if ( Array.isArray( parsed ) ) {
+			notes = parsed.filter( function ( note ) {
+				return note && 'string' === typeof note.id;
+			} );
+		}
+
+		var fresh = [];
+
+		( added || [] ).forEach( function ( note ) {
+			if ( ! note || 'string' !== typeof note.id || ! String( note.content || '' ).trim() ) {
+				return;
+			}
+			// The editor adds an empty note for a footnote marker it does not know yet, so an empty one counts as missing.
+			var index = notes.findIndex( function ( have ) {
+				return have.id === note.id;
+			} );
+
+			if ( index === -1 ) {
+				notes.push( { id: note.id, content: String( note.content ) } );
+				fresh.push( note );
+			} else if ( ! String( notes[ index ].content || '' ).trim() ) {
+				notes[ index ] = { id: note.id, content: String( note.content ) };
+				fresh.push( note );
+			}
+		} );
+
+		return { json: JSON.stringify( notes ), added: fresh };
+	}
+
+	/**
+	 * The anchor of every block that has one, by client ID, in some blocks and what is inside them.
+	 *
+	 * @param {Object[]} blocks Blocks.
+	 * @return {Object<string,string>} Anchor by client ID.
+	 */
+	function anchorMap( blocks ) {
+		var map = {};
+
+		flatten( blocks ).forEach( function ( item ) {
+			var anchor = ( item.block.attributes || {} ).anchor;
+
+			if ( item.block.clientId && 'string' === typeof anchor && anchor ) {
+				map[ item.block.clientId ] = anchor;
+			}
+		} );
+
+		return map;
+	}
+
+	/**
+	 * Anchors that were there before and are not now.
+	 *
+	 * An anchor still on some block, whichever one, is not lost. One that is gone either belonged to a block that is
+	 * now somewhere else with another anchor ("renamed") or to a block that is not in the post ("removed").
+	 *
+	 * @param {Object<string,string>}  before   Anchor by client ID, from anchorMap().
+	 * @param {Object<string,string>}  now      Anchor by client ID, from anchorMap().
+	 * @param {Object<string,boolean>} [inPost] Client IDs of the blocks that are in the post now, with or without an anchor.
+	 * @return {{anchor: string, clientId: string, kind: string, newAnchor: string}[]} One entry per lost anchor.
+	 */
+	function lostAnchors( before, now, inPost ) {
+		var present = {};
+		var lost = [];
+		var seen = {};
+
+		Object.keys( now ).forEach( function ( id ) {
+			present[ now[ id ] ] = true;
+		} );
+
+		Object.keys( before ).forEach( function ( id ) {
+			var anchor = before[ id ];
+
+			if ( present[ anchor ] || seen[ anchor ] ) {
+				return;
+			}
+			seen[ anchor ] = true;
+			var stays = inPost ? !! inPost[ id ] : Object.prototype.hasOwnProperty.call( now, id );
+			lost.push( {
+				anchor: anchor,
+				clientId: id,
+				kind: stays ? 'renamed' : 'removed',
+				newAnchor: now[ id ] || '',
+			} );
+		} );
+
+		return lost;
+	}
+
 	return {
 		textFromMarkup: textFromMarkup,
+		wordCount: wordCount,
 		similarity: similarity,
 		flatten: flatten,
 		rankCandidates: rankCandidates,
 		classify: classify,
+		pairBlocks: pairBlocks,
+		insertionIndex: insertionIndex,
 		wordDiff: wordDiff,
 		search: search,
 		excerpt: excerpt,
@@ -1197,5 +1564,9 @@
 		uniqueAnchors: uniqueAnchors,
 		withoutNoteIds: withoutNoteIds,
 		parseDeepLink: parseDeepLink,
+		footnoteIds: footnoteIds,
+		mergeFootnotes: mergeFootnotes,
+		anchorMap: anchorMap,
+		lostAnchors: lostAnchors,
 	};
 } );

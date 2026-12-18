@@ -28,9 +28,9 @@ test.describe( 'Axle Block Restore: history link', () => {
 		const modal = page.getByRole( 'dialog', { name: 'History of this Paragraph' } );
 		await expect( modal ).toBeVisible();
 		await expect( modal.getByRole( 'tab', { name: 'Block history' } ) ).toHaveAttribute( 'aria-selected', 'true' );
-		await expect( modal.locator( '.abr-history' ) ).toHaveAttribute( 'aria-busy', 'false' );
+		await expect( modal.locator( '.axle-block-restore-history' ) ).toHaveAttribute( 'aria-busy', 'false' );
 
-		const linked = modal.locator( '.abr-history__entry.is-linked' );
+		const linked = modal.locator( '.axle-block-restore-history__entry.is-linked' );
 		await expect( linked ).toHaveCount( 1 );
 		await expect( linked ).toContainText( 'From your link' );
 		await expect( linked ).toContainText( 'Intro paragraph about cooking.' );
@@ -49,7 +49,7 @@ test.describe( 'Axle Block Restore: history link', () => {
 		await waitForEditor( page );
 		const modal = page.getByRole( 'dialog', { name: 'History of this Paragraph' } );
 		await expect( modal ).toBeVisible();
-		await expect( modal.locator( '.abr-history__entry.is-linked' ) ).toContainText( 'Flour, sugar, eggs.' );
+		await expect( modal.locator( '.axle-block-restore-history__entry.is-linked' ) ).toContainText( 'Flour, sugar, eggs.' );
 		// The block it matched is selected in the editor.
 		const selected = await page.evaluate( () => window.wp.data.select( 'core/block-editor' ).getSelectedBlock().attributes.content );
 		expect( String( selected ) ).toContain( 'Flour, water, salt.' );
@@ -64,13 +64,13 @@ test.describe( 'Axle Block Restore: history link', () => {
 		await page.goto( link( postId, 'anchor=pricing' ) );
 		await waitForEditor( page );
 		let modal = page.getByRole( 'dialog', { name: 'History of this Paragraph' } );
-		await expect( modal.locator( '.abr-history__entry' ).first() ).toContainText( 'twelve dollars' );
-		await expect( modal.locator( '.abr-history__entry' ).nth( 1 ) ).toContainText( 'ten dollars' );
+		await expect( modal.locator( '.axle-block-restore-history__entry' ).first() ).toContainText( 'twelve dollars' );
+		await expect( modal.locator( '.axle-block-restore-history__entry' ).nth( 1 ) ).toContainText( 'ten dollars' );
 
 		await page.goto( link( postId, 'path=1' ) );
 		await waitForEditor( page );
 		modal = page.getByRole( 'dialog', { name: 'History of this Paragraph' } );
-		await expect( modal.locator( '.abr-history__entry' ).first() ).toContainText( 'twelve dollars' );
+		await expect( modal.locator( '.axle-block-restore-history__entry' ).first() ).toContainText( 'twelve dollars' );
 	} );
 
 	test( 'a block that is gone opens the revision instead, and says so', async ( { page, rest } ) => {
@@ -84,13 +84,13 @@ test.describe( 'Axle Block Restore: history link', () => {
 		await expect( modal ).toBeVisible();
 		await expect( modal.getByText( 'is not in this post any more' ) ).toBeVisible();
 		await expect( modal.getByRole( 'option', { selected: true } ) ).toHaveCount( 1 );
-		await expect( modal.locator( '.abr-card', { hasText: 'Old closing line that someone deleted.' } ) ).toHaveCount( 1 );
+		await expect( modal.locator( '.axle-block-restore-card', { hasText: 'Old closing line that someone deleted.' } ) ).toHaveCount( 1 );
 
 		// A revision that does not exist, or damaged values, still open the window.
 		await page.goto( link( postId, 'revision=99999999&path=abc' ) );
 		await waitForEditor( page );
 		await expect( page.getByRole( 'dialog', { name: 'Restore blocks from a revision' } ) ).toBeVisible();
-		await expect( page.getByRole( 'dialog' ).locator( '.abr-revision' ).first() ).toBeVisible();
+		await expect( page.getByRole( 'dialog' ).locator( '.axle-block-restore-revision' ).first() ).toBeVisible();
 	} );
 
 	test( 'a JavaScript filter can switch the link off', async ( { page, rest } ) => {
@@ -98,7 +98,7 @@ test.describe( 'Axle Block Restore: history link', () => {
 		await page.addInitScript( () => {
 			const timer = window.setInterval( () => {
 				if ( window.wp && window.wp.hooks && window.axleBlockRestore ) {
-					window.wp.hooks.addFilter( 'axleBlockRestore.deepLinkEnabled', 'abr-e2e', () => false );
+					window.wp.hooks.addFilter( 'axleBlockRestore.deepLinkEnabled', 'axle-block-restore-e2e', () => false );
 					window.clearInterval( timer );
 				}
 			}, 1 );
@@ -139,14 +139,14 @@ test.describe( 'Axle Block Restore: window title, button order and Notes', () =>
 		await page.getByRole( 'toolbar', { name: 'Block tools' } ).getByRole( 'button', { name: 'Options' } ).click();
 		await page.getByRole( 'menuitem', { name: 'Block history' } ).click();
 		const modal = page.getByRole( 'dialog', { name: 'History of this Paragraph' } );
-		const entry = modal.locator( '.abr-history__entry', { hasText: 'Intro paragraph about cooking.' } ).last();
+		const entry = modal.locator( '.axle-block-restore-history__entry', { hasText: 'Intro paragraph about cooking.' } ).last();
 		await expect( entry ).toBeVisible();
-		await expect( entry.locator( '.abr-card__actions button' ).first() ).toHaveText( 'Preview' );
-		await expect( entry.locator( '.abr-card__actions button' ).nth( 1 ) ).toHaveText( 'Replace current block' );
+		await expect( entry.locator( '.axle-block-restore-card__actions button' ).first() ).toHaveText( 'Preview' );
+		await expect( entry.locator( '.axle-block-restore-card__actions button' ).nth( 1 ) ).toHaveText( 'Replace current block' );
 
 		await modal.getByRole( 'tab', { name: 'By revision' } ).click();
-		const card = page.getByRole( 'dialog' ).locator( '.abr-card' ).first();
-		await expect( card.locator( '.abr-card__actions button' ).first() ).toHaveText( 'Preview' );
+		const card = page.getByRole( 'dialog' ).locator( '.axle-block-restore-card' ).first();
+		await expect( card.locator( '.axle-block-restore-card__actions button' ).first() ).toHaveText( 'Preview' );
 	} );
 
 	test( 'a copy has no Note link, and a replacement keeps the thread of the block it replaces', async ( { page, rest } ) => {
@@ -163,7 +163,7 @@ test.describe( 'Axle Block Restore: window title, button order and Notes', () =>
 		await page.getByRole( 'toolbar', { name: 'Block tools' } ).getByRole( 'button', { name: 'Options' } ).click();
 		await page.getByRole( 'menuitem', { name: 'Block history' } ).click();
 		const modal = page.getByRole( 'dialog', { name: 'History of this Paragraph' } );
-		const old = modal.locator( '.abr-history__entry', { hasText: 'Our tagline for the spring launch this year.' } );
+		const old = modal.locator( '.axle-block-restore-history__entry', { hasText: 'Our tagline for the spring launch this year.' } );
 		await old.getByRole( 'button', { name: 'Insert below as a copy' } ).click();
 		await expect( modal ).toHaveCount( 0 );
 		expect( await meta() ).toEqual( [ { noteId: 7, name: 'Tagline' }, { name: 'Tagline' } ] );
@@ -173,7 +173,7 @@ test.describe( 'Axle Block Restore: window title, button order and Notes', () =>
 		await page.getByRole( 'toolbar', { name: 'Block tools' } ).getByRole( 'button', { name: 'Options' } ).click();
 		await page.getByRole( 'menuitem', { name: 'Block history' } ).click();
 		const again = page.getByRole( 'dialog', { name: 'History of this Paragraph' } );
-		await again.locator( '.abr-history__entry', { hasText: 'Our tagline for the spring launch this year.' } ).getByRole( 'button', { name: 'Replace current block' } ).click();
+		await again.locator( '.axle-block-restore-history__entry', { hasText: 'Our tagline for the spring launch this year.' } ).getByRole( 'button', { name: 'Replace current block' } ).click();
 		await expect( again ).toHaveCount( 0 );
 		expect( await meta() ).toEqual( [ { noteId: 7, name: 'Tagline' } ] );
 		expect( ( await blocksNow( page ) )[ 0 ] ).toBe( 'Our tagline for the spring launch this year.' );
