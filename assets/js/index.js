@@ -382,7 +382,7 @@
 			const warn = ( lost, pages ) => {
 				const names = pages.slice( 0, 5 ).map( ( page ) => page.title || __( '(no title)', 'axle-block-restore' ) );
 				const more = pages.length - names.length;
-				const list = names.join( ', ' ) + ( more > 0 ? sprintf( /* translators: %d: number of pages not named. */ _n( ' and %d more', ' and %d more', more, 'axle-block-restore' ), more ) : '' );
+				const list = names.join( ', ' ) + ( more > 0 ? ' ' + sprintf( /* translators: %d: number of pages not named. */ _n( 'and %d more', 'and %d more', more, 'axle-block-restore' ), more ) : '' );
 				const renamed = 'renamed' === lost.kind;
 				const base = renamed
 					? /* translators: 1: anchor, 2: number of pages, 3: page titles. */ _n( 'You renamed the anchor #%1$s. %2$d page links to it: %3$s.', 'You renamed the anchor #%1$s. %2$d pages link to it: %3$s.', pages.length, 'axle-block-restore' )
@@ -416,10 +416,10 @@
 				/**
 				 * Fires when the editor warned about an anchor that other pages link to.
 				 *
-				 * @param {Object} details        What was found.
-				 * @param {Object} details.anchor The anchor: anchor, kind, clientId and newAnchor.
-				 * @param {Object[]} details.pages The pages that link to it.
-				 * @param {number} details.postId The post being edited.
+				 * @param {Object}   details        What was found.
+				 * @param {Object}   details.anchor The anchor: anchor, kind, clientId and newAnchor.
+				 * @param {Object[]} details.pages  The pages that link to it.
+				 * @param {number}   details.postId The post being edited.
 				 */
 				doAction( 'axleBlockRestore.anchorLinksFound', { anchor: lost, pages, postId: select( 'core/editor' ).getCurrentPostId() } );
 			};

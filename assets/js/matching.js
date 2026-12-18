@@ -1438,7 +1438,7 @@
 
 		try {
 			parsed = JSON.parse( currentJson || '[]' );
-		} catch ( error ) {
+		} catch {
 			parsed = [];
 		}
 		if ( Array.isArray( parsed ) ) {
@@ -1489,8 +1489,8 @@
 	 * An anchor still on some block, whichever one, is not lost. One that is gone either belonged to a block that is
 	 * now somewhere else with another anchor ("renamed") or to a block that is not in the post ("removed").
 	 *
-	 * @param {Object<string,string>} before Anchor by client ID, from anchorMap().
-	 * @param {Object<string,string>} now    Anchor by client ID, from anchorMap().
+	 * @param {Object<string,string>}  before   Anchor by client ID, from anchorMap().
+	 * @param {Object<string,string>}  now      Anchor by client ID, from anchorMap().
 	 * @param {Object<string,boolean>} [inPost] Client IDs of the blocks that are in the post now, with or without an anchor.
 	 * @return {{anchor: string, clientId: string, kind: string, newAnchor: string}[]} One entry per lost anchor.
 	 */
