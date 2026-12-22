@@ -18,6 +18,10 @@ function axle_block_restore_uninstall_site(): void {
 	delete_option( 'axle_block_restore_dead_anchors_scan' );
 	wp_clear_scheduled_hook( 'axle_block_restore_index_anchors' );
 	wp_clear_scheduled_hook( 'axle_block_restore_scan_dead_anchors' );
+
+	global $wpdb;
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall only: removes the short-lived unsaved work caches.
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( '_transient_axle_block_restore_unsaved_' ) . '%', $wpdb->esc_like( '_transient_timeout_axle_block_restore_unsaved_' ) . '%' ) );
 }
 
 if ( is_multisite() ) {

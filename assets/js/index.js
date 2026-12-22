@@ -348,7 +348,7 @@
 	 */
 	function useAnchorGuard( setOpen ) {
 		const enabled = useMemo( anchorGuardEnabled, [] );
-		const { createWarningNotice, removeNotice } = useDispatch( 'core/notices' );
+		const { createWarningNotice, createInfoNotice, removeNotice } = useDispatch( 'core/notices' );
 
 		useEffect( () => {
 			if ( ! enabled ) {
@@ -373,10 +373,41 @@
 					const postId = select( 'core/editor' ).getCurrentPostId();
 					asked[ anchor ] = wp
 						.apiFetch( { path: wp.url.addQueryArgs( '/axle-block-restore/v1/anchors/' + postId, { anchors: [ anchor ] } ) } )
-						.then( ( response ) => ( response && response.links && response.links[ anchor ] ) || [] )
-						.catch( () => [] );
+						.then( ( response ) => ( {
+							pages: ( response && response.links && response.links[ anchor ] ) || [],
+							// Until the first index is done a page that links here can be missed.
+							incomplete: ! response || false === response.indexed,
+						} ) )
+						.catch( () => ( { pages: [], incomplete: true } ) );
 				}
 				return asked[ anchor ];
+			};
+
+			// The check could not say for sure: the index is not finished or the request failed. Says so, instead of looking like "nobody links here".
+			const unsure = ( lost ) => {
+				/**
+				 * Filters the notice shown when the editor cannot tell whether pages link to an anchor that was removed or renamed.
+				 *
+				 * @param {string} message Default "The anchor #pricing is gone. Links are still being indexed, or the check failed, so pages that link to it may be missed."
+				 * @param {Object} lost    The anchor: anchor, kind (renamed or removed), clientId and newAnchor.
+				 */
+				const message = applyFilters(
+					'axleBlockRestore.anchorGuardUnsureMessage',
+					/* translators: %s: anchor. */
+					sprintf( __( 'The anchor #%s is gone. Links are still being indexed, or the check failed, so pages that link to it may be missed.', 'axle-block-restore' ), lost.anchor ),
+					lost
+				);
+				createInfoNotice( message, { id: ANCHOR_NOTICE + lost.anchor, isDismissible: true } );
+				wp.a11y.speak( message, 'polite' );
+
+				/**
+				 * Fires when the editor could not tell whether pages link to an anchor that was removed or renamed.
+				 *
+				 * @param {Object} details        What was found.
+				 * @param {Object} details.anchor The anchor: anchor, kind, clientId and newAnchor.
+				 * @param {number} details.postId The post being edited.
+				 */
+				doAction( 'axleBlockRestore.anchorLinksUnknown', { anchor: lost, postId: select( 'core/editor' ).getCurrentPostId() } );
 			};
 
 			const warn = ( lost, pages ) => {
@@ -453,12 +484,15 @@
 						return;
 					}
 					shown[ item.anchor ] = true;
-					pagesFor( item.anchor ).then( ( pages ) => {
-						// Still lost, and somebody links to it.
+					pagesFor( item.anchor ).then( ( { pages, incomplete } ) => {
+						// Still lost, and somebody links to it, or the check cannot say.
 						const nowSnap = anchorSnapshot();
 						const still = restore.matching.lostAnchors( baseline.map, nowSnap.map, nowSnap.inPost );
-						if ( pages.length && still.some( ( other ) => other.anchor === item.anchor ) && shown[ item.anchor ] ) {
+						const stillLost = still.some( ( other ) => other.anchor === item.anchor ) && shown[ item.anchor ];
+						if ( pages.length && stillLost ) {
 							warn( item, pages );
+						} else if ( incomplete && stillLost ) {
+							unsure( item );
 						} else {
 							delete shown[ item.anchor ];
 						}

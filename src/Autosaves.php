@@ -158,8 +158,8 @@ final class Autosaves implements Service {
 				'author__not_in'         => array( get_current_user_id() ),
 				'posts_per_page'         => $limit + 1,
 				'orderby'                => array(
-					'date' => 'DESC',
-					'ID'   => 'DESC',
+					'modified' => 'DESC',
+					'ID'       => 'DESC',
 				),
 				'no_found_rows'          => true,
 				'update_post_meta_cache' => false,
@@ -172,7 +172,7 @@ final class Autosaves implements Service {
 			if ( ! self::is_others( $revision ) ) {
 				continue;
 			}
-			if ( ! $include_older && $saved_at && (int) strtotime( $revision->post_modified_gmt . ' UTC' ) <= $saved_at ) {
+			if ( ! $include_older && $saved_at && (int) strtotime( self::saved_at_gmt( $revision ) . ' UTC' ) <= $saved_at ) {
 				continue;
 			}
 			$user    = get_userdata( (int) $revision->post_author );
@@ -180,7 +180,7 @@ final class Autosaves implements Service {
 				'id'        => (int) $revision->ID,
 				'author_id' => (int) $revision->post_author,
 				'author'    => $user ? $user->display_name : '',
-				'date_gmt'  => (string) $revision->post_date_gmt,
+				'date_gmt'  => self::saved_at_gmt( $revision ),
 				'content'   => (string) $revision->post_content,
 			);
 			if ( count( $items ) >= $limit ) {
@@ -207,6 +207,20 @@ final class Autosaves implements Service {
 		do_action( 'axle_block_restore_autosaves_listed', $post_id, $items );
 
 		return array_values( $items );
+	}
+
+	/**
+	 * When an autosave was last written, in GMT.
+	 *
+	 * An autosave is updated in place, so `post_date_gmt` stays at its first write while `post_modified_gmt` moves.
+	 *
+	 * @param \WP_Post $revision Autosave.
+	 * @return string
+	 */
+	private static function saved_at_gmt( \WP_Post $revision ): string {
+		$modified = (string) $revision->post_modified_gmt;
+
+		return '' !== $modified && 0 !== strpos( $modified, '0000-00-00' ) ? $modified : (string) $revision->post_date_gmt;
 	}
 
 	/**
@@ -250,7 +264,7 @@ final class Autosaves implements Service {
 	 *
 	 * @return bool
 	 */
-	private static function is_shell(): bool {
+	public static function is_shell(): bool {
 		return defined( 'WP_CLI' ) && WP_CLI && 0 === get_current_user_id();
 	}
 }
