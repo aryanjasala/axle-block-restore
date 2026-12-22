@@ -71,6 +71,10 @@ The Dashboard has an **Unsaved work** widget. It lists every post with an autosa
 
 If you remove or rename a block's anchor and other pages link to it (`/about/#team`), the editor names those pages before you save, and offers **Put the anchor back**. Links that end in an anchor are noted when a post is saved, so nothing scans your whole site while you edit.
 
+**Find links that jump to nothing**
+
+Once a day the plugin checks every link on your site that ends in an anchor (`/pricing/#plans`) against the anchors that page has now. A link whose anchor is gone opens the page at the top and nobody notices. Site Health lists them, with a link to edit the page that holds each, and `wp axle-block-restore dead-anchors` prints the full list. You only see links on pages you may edit. Nothing is changed for you: the list is yours to fix. Some themes add anchors to headings when the page is shown; developers can add those with a filter.
+
 **A link that opens a block's history**
 
 Other tools can link straight to a change: `post.php?post=12&action=edit&axle-block-restore=history&revision=345&path=2` opens the editor on that revision, with the block's history showing. The parameters are in the plugin's reference on GitHub.
@@ -94,9 +98,9 @@ Every restore is a normal edit: press Ctrl+Z (⌘Z on a Mac) to undo it, and not
 * Each revision shows who saved it and how many blocks differ from now. Autosaves are labelled, and the window opens on the newest revision that differs.
 * Works with any block, including blocks from other plugins, and with every post type that has revisions.
 * Revisions are loaded without rendering them on the server, so posts with many revisions open quickly.
-* For developers and agents: WP-CLI commands (`wp axle-block-restore`) that find and restore blocks, read-only abilities that list revisions, find text, read the history of a block, list your unsaved work and list the pages that link to an anchor, and Site Health tests for post types that keep no revisions and for the anchor index.
+* For developers and agents: WP-CLI commands (`wp axle-block-restore`) that find and restore blocks, read-only abilities that list revisions, find text, read the history of a block, list your unsaved work, list the pages that link to an anchor and list links to anchors that are gone, and Site Health tests for post types that keep no revisions, for the anchor index and for links to anchors that are gone.
 
-No settings. The only thing stored is a small note of which posts link to an anchor of which other posts, kept as hidden post meta and removed when you delete the plugin.
+No settings. The only things stored are a small note of which posts link to an anchor of which other posts, kept as hidden post meta, and the result of the last check for links to anchors that are gone, kept as one option. Both are removed when you delete the plugin.
 
 Free and open source under the GPL. No pro version, no upsells, no ads in wp-admin, no tracking. And it stays that way.
 
