@@ -9,6 +9,7 @@ namespace AryanX\Axle\BlockRestore\Cli;
 
 use AryanX\Axle\BlockRestore\Anchors;
 use AryanX\Axle\BlockRestore\BlockRevisions;
+use AryanX\Axle\BlockRestore\Reminders;
 use AryanX\Axle\BlockRestore\Unsaved;
 
 defined( 'ABSPATH' ) || exit;
@@ -464,6 +465,52 @@ final class Command {
 		wp_clear_scheduled_hook( Anchors::CRON_EVENT );
 
 		\WP_CLI::success( sprintf( 'Indexed the links of %d posts.', $total ) );
+	}
+
+	/**
+	 * Sends the unsaved work reminders now, or lists who would get one.
+	 *
+	 * Mails each person who opted in on their profile one list of their own
+	 * autosaves that are newer than the post and at least a day old. An
+	 * autosave is mailed once, until it is written to again.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--dry-run]
+	 * : List who would get mail and for which posts, and send nothing.
+	 *
+	 * [--format=<format>]
+	 * : Output format.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 *   - count
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-block-restore remind --dry-run
+	 *     wp axle-block-restore remind
+	 *
+	 * @param string[]             $args       Positional arguments.
+	 * @param array<string,string> $assoc_args Flags.
+	 */
+	public function remind( $args, $assoc_args ): void {
+		unset( $args );
+		$items = array();
+		foreach ( Reminders::run( isset( $assoc_args['dry-run'] ) ) as $result ) {
+			$items[] = array(
+				'user_id' => $result['user_id'],
+				'email'   => $result['email'],
+				'posts'   => implode( ',', $result['posts'] ),
+				'sent'    => $result['sent'] ? 'yes' : 'no',
+			);
+		}
+		$this->print_items( $items, array( 'user_id', 'email', 'posts', 'sent' ), $assoc_args );
 	}
 
 	/**
