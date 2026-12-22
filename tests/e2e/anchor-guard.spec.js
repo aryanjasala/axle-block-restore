@@ -102,6 +102,8 @@ test.describe( 'Axle Block Restore: anchor guard', () => {
 			const { target } = setup();
 			await page.route( /axle-block-restore(\/|%2F)v1(\/|%2F)anchors/, ( route ) => route.fulfill( answer ) );
 			await openEditor( page, target );
+			// The guard takes its starting point a moment after the editor loads; a block removed before that is part of it.
+			await page.waitForTimeout( 1500 );
 
 			await removeBlock( page, 0 );
 
