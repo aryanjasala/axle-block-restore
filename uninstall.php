@@ -1,6 +1,6 @@
 <?php
 /**
- * Removes what Axle Block Restore stored: the anchor link index and its markers, on every site.
+ * Removes what Axle Block Restore stored: the anchor link index, the dead anchor result and their markers, on every site.
  *
  * @package AryanX\Axle\BlockRestore
  */
@@ -14,7 +14,10 @@ function axle_block_restore_uninstall_site(): void {
 	delete_post_meta_by_key( '_axle_block_restore_anchor_link' );
 	delete_option( 'axle_block_restore_anchors_indexed' );
 	delete_option( 'axle_block_restore_anchors_cursor' );
+	delete_option( 'axle_block_restore_dead_anchors' );
+	delete_option( 'axle_block_restore_dead_anchors_scan' );
 	wp_clear_scheduled_hook( 'axle_block_restore_index_anchors' );
+	wp_clear_scheduled_hook( 'axle_block_restore_scan_dead_anchors' );
 }
 
 if ( is_multisite() ) {
