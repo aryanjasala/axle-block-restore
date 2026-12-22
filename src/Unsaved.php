@@ -166,6 +166,9 @@ final class Unsaved implements Service {
 		$scan  = max( $limit, (int) apply_filters( 'axle_block_restore_unsaved_scan', 200 ) );
 		$since = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
 
+		// Without the right to see other people's autosaves, the scan reads this person's own only, so other people's newer ones cannot push theirs out of the window.
+		$mine_only = $own_only || ! self::may_see_others();
+
 		// One bounded read of autosaves joined to their post. The autosave's name is its post's ID plus a fixed suffix, so the join needs no scan of other revisions.
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A joined, bounded read WP_Query cannot express. The result changes with every autosave, so it is not cached.
 		$rows = $wpdb->get_results(
@@ -177,9 +180,12 @@ final class Unsaved implements Service {
 				AND a.post_name = CONCAT( a.post_parent, '-autosave-v1' )
 				AND a.post_modified_gmt > %s AND a.post_modified_gmt > p.post_modified_gmt
 				AND p.post_status NOT IN ( 'trash', 'auto-draft' )
+				AND ( %d = 0 OR a.post_author = %d )
 				ORDER BY a.post_modified_gmt DESC, a.ID DESC
 				LIMIT %d",
 				$since,
+				$mine_only ? 1 : 0,
+				get_current_user_id(),
 				$scan
 			)
 		);
@@ -215,6 +221,24 @@ final class Unsaved implements Service {
 		do_action( 'axle_block_restore_unsaved_listed', $items, $own_only );
 
 		return $items;
+	}
+
+	/**
+	 * Whether the current person may see other people's autosaves on at least one post type.
+	 *
+	 * @return bool
+	 */
+	private static function may_see_others(): bool {
+		if ( Autosaves::is_shell() ) {
+			return true;
+		}
+		foreach ( Plugin::all_post_types() as $post_type ) {
+			if ( current_user_can( Autosaves::capability( (string) $post_type ) ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

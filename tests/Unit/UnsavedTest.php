@@ -44,7 +44,7 @@ final class UnsavedTest extends TestCase {
 		Functions\when( 'post_type_exists' )->justReturn( true );
 		Functions\when( 'post_type_supports' )->justReturn( true );
 		Functions\when( 'get_current_user_id' )->justReturn( 5 );
-		Functions\when( 'get_post_type_object' )->justReturn( (object) array( 'cap' => (object) array( 'edit_posts' => 'edit_posts', 'edit_others_posts' => 'edit_others_posts' ) ) );
+		Functions\when( 'get_post_type_object' )->justReturn( (object) array( 'show_in_rest' => true, 'cap' => (object) array( 'edit_posts' => 'edit_posts', 'edit_others_posts' => 'edit_others_posts' ) ) );
 		Functions\when( 'get_post' )->alias(
 			static function ( $id ) {
 				return new \WP_Post( array( 'ID' => $id, 'post_type' => 'post' ) );
@@ -153,5 +153,29 @@ final class UnsavedTest extends TestCase {
 		Actions\expectDone( 'axle_block_restore_unsaved_listed' )->once();
 
 		$this->assertCount( 1, Unsaved::find() );
+	}
+
+	public function test_the_scan_reads_only_own_autosaves_without_the_capability_for_other_peoples(): void {
+		$this->user_can( array( 'edit_posts', 'edit_post' ) );
+
+		Unsaved::find();
+
+		$this->assertStringContainsString( 'AND ( 1 = 0 OR', $GLOBALS['wpdb']->query );
+	}
+
+	public function test_the_scan_reads_only_own_autosaves_for_the_ability(): void {
+		$this->user_can( array( 'edit_posts', 'edit_post', 'edit_others_posts' ) );
+
+		Unsaved::find( 0, true );
+
+		$this->assertStringContainsString( 'AND ( 1 = 0 OR', $GLOBALS['wpdb']->query );
+	}
+
+	public function test_the_scan_reads_everyones_autosaves_with_the_capability(): void {
+		$this->user_can( array( 'edit_posts', 'edit_post', 'edit_others_posts' ) );
+
+		Unsaved::find();
+
+		$this->assertStringContainsString( 'AND ( 0 = 0 OR a.post_author = 5 )', $GLOBALS['wpdb']->query );
 	}
 }
