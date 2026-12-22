@@ -45,6 +45,26 @@ final class AnchorsTest extends TestCase {
 		$this->assertSame( array( '21#plans', '21#faq' ), Anchors::links_in( $content, 7 ) );
 	}
 
+	public function test_menu_links_are_read_from_navigation_blocks(): void {
+		$content = '<!-- wp:navigation-link {"label":"Plans","type":"page","id":21,"url":"https://example.test/pricing/#plans","kind":"post-type"} /-->'
+			. '<!-- wp:navigation-submenu {"label":"FAQ","url":"/pricing/#faq"} --><!-- wp:navigation-link {"label":"Team","url":"#team"} /--><!-- /wp:navigation-submenu -->'
+			. '<!-- wp:navigation-link {"label":"Home","url":"/"} /-->';
+
+		$this->assertSame( array( '21#plans', '21#faq', '7#team' ), Anchors::links_in( $content, 7 ) );
+	}
+
+	public function test_an_index_from_before_menus_were_read_counts_as_not_done(): void {
+		Functions\when( 'get_option' )->justReturn( 1 );
+		$this->assertFalse( Anchors::is_indexed() );
+
+		Functions\when( 'get_option' )->justReturn( Anchors::INDEX_VERSION );
+		$this->assertFalse( Anchors::is_indexed() );
+	}
+
+	public function test_a_menu_link_with_broken_attributes_is_skipped(): void {
+		$this->assertSame( array(), Anchors::links_in( '<!-- wp:navigation-link {"url":"#a", } /-->', 7 ) );
+	}
+
 	public function test_other_sites_and_links_without_a_fragment_are_ignored(): void {
 		$content = '<a href="https://other.test/pricing/#plans">Elsewhere</a> <a href="https://example.test/pricing/">No fragment</a> <a href="#">Empty</a> <a href="https://example.test/unknown/#x">Unknown</a>';
 

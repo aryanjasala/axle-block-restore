@@ -30,6 +30,11 @@ final class Anchors implements Service {
 	public const OPTION_AFTER = 'axle_block_restore_anchors_cursor';
 
 	/**
+	 * Version of what the index reads. Raised when it learns to read more, so every site indexes again once.
+	 */
+	public const INDEX_VERSION = 2;
+
+	/**
 	 * Adds the hooks.
 	 */
 	public function register(): void {
@@ -122,7 +127,12 @@ final class Anchors implements Service {
 	 * @return string[]
 	 */
 	public static function links_in( string $content, int $post_id ): array {
-		if ( false === strpos( $content, '#' ) || ! preg_match_all( '/<a\s[^>]*href=(["\'])(.*?)\1/is', $content, $found ) ) {
+		if ( false === strpos( $content, '#' ) ) {
+			return array();
+		}
+
+		$hrefs = self::hrefs_in( $content );
+		if ( ! $hrefs ) {
 			return array();
 		}
 
@@ -134,8 +144,7 @@ final class Anchors implements Service {
 		$max    = max( 1, (int) apply_filters( 'axle_block_restore_anchor_max_links', 200 ) );
 		$values = array();
 		$home   = (string) wp_parse_url( home_url(), PHP_URL_HOST );
-		foreach ( $found[2] as $href ) {
-			$href     = html_entity_decode( (string) $href, ENT_QUOTES );
+		foreach ( $hrefs as $href ) {
 			$position = strpos( $href, '#' );
 			if ( false === $position ) {
 				continue;
@@ -163,6 +172,34 @@ final class Anchors implements Service {
 		}
 
 		return array_keys( $values );
+	}
+
+	/**
+	 * Every address a text links to: the `href` of each `<a>`, and the `url` of each Navigation Link and Submenu block.
+	 *
+	 * A menu item has no `<a>` in the stored text, only a `url` in the block comment, so menus would never be seen otherwise.
+	 *
+	 * @param string $content Post content.
+	 * @return string[] Decoded addresses, in the order they appear.
+	 */
+	private static function hrefs_in( string $content ): array {
+		$hrefs = array();
+		if ( preg_match_all( '/<a\s[^>]*href=(["\'])(.*?)\1/is', $content, $found ) ) {
+			foreach ( $found[2] as $href ) {
+				$hrefs[] = html_entity_decode( (string) $href, ENT_QUOTES );
+			}
+		}
+
+		if ( preg_match_all( '/<!--\s+wp:navigation-(?:link|submenu)\s+(\{.*?\})\s*\/?-->/s', $content, $blocks ) ) {
+			foreach ( $blocks[1] as $json ) {
+				$attributes = json_decode( (string) $json, true );
+				if ( is_array( $attributes ) && isset( $attributes['url'] ) && is_string( $attributes['url'] ) && '' !== $attributes['url'] ) {
+					$hrefs[] = $attributes['url'];
+				}
+			}
+		}
+
+		return $hrefs;
 	}
 
 	/**
@@ -368,7 +405,7 @@ final class Anchors implements Service {
 		}
 
 		if ( $count < $size ) {
-			update_option( self::OPTION_DONE, 1, false );
+			update_option( self::OPTION_DONE, self::types_key(), false );
 			delete_option( self::OPTION_AFTER );
 		} else {
 			update_option( self::OPTION_AFTER, $last, false );
@@ -379,12 +416,27 @@ final class Anchors implements Service {
 	}
 
 	/**
-	 * Whether the first index of the site is complete.
+	 * A short key for what the index reads and the post types it covers, so a new post type or a newer index version is noticed.
+	 *
+	 * @return string
+	 */
+	public static function types_key(): string {
+		$types = Plugin::post_types();
+		sort( $types );
+
+		return self::INDEX_VERSION . '-' . md5( implode( ',', $types ) );
+	}
+
+	/**
+	 * Whether the first index of the site is complete for the post types it covers now.
+	 *
+	 * The finished flag holds the post types it was built for. When a plugin adds a post type, or the
+	 * `axle_block_restore_post_types` filter changes, the flag no longer matches and the index runs again.
 	 *
 	 * @return bool
 	 */
 	public static function is_indexed(): bool {
-		return (bool) get_option( self::OPTION_DONE, false );
+		return get_option( self::OPTION_DONE, '' ) === self::types_key();
 	}
 
 	/**
