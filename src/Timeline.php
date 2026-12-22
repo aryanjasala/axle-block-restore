@@ -40,7 +40,7 @@ final class Timeline {
 	 *
 	 * @param array[] $current  Parsed blocks of the post now.
 	 * @param int[]   $path     Position of the block, one number per level, counting real blocks only.
-	 * @param array[] $revisions Newest first. Each: id (int), date (string), author (string), autosave (bool), blocks (parsed blocks).
+	 * @param array[] $revisions Newest first. Each: id (int), date (string), author (string), autosave (bool), and either blocks (parsed blocks) or content (markup, parsed one revision at a time to keep memory low).
 	 * @param array   $settings Optional `similarity` and `position_similarity`, each from 0 to 1.
 	 * @return array|null The block name, the number of revisions looked through and the entries (newest first), or null when there is no block at the path.
 	 */
@@ -66,7 +66,9 @@ final class Timeline {
 		$newer   = $all;
 		$steps   = array();
 		foreach ( $revisions as $revision ) {
-			$items = self::items( (array) $revision['blocks'] );
+			$blocks = isset( $revision['content'] ) ? parse_blocks( (string) $revision['content'] ) : (array) $revision['blocks'];
+			$items  = self::items( $blocks );
+			unset( $revision['blocks'], $revision['content'], $blocks );
 			$match = self::counterpart( $items, $tracked, $settings, $newer );
 			if ( null !== $match ) {
 				$tracked = $match;
