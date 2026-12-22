@@ -239,7 +239,7 @@ A footnote in a paragraph is only a marker (`<sup data-fn="...">`). The text of 
 
 WordPress keeps an autosave for each person who edits a post, and shows it only when that post is opened. The **Unsaved work** widget on the Dashboard, `GET /axle-block-restore/v1/unsaved`, `wp axle-block-restore unsaved` and the `list-unsaved-work` ability list posts that have an autosave newer than the post's last save, newest first, with who and how long ago. The link opens the post with the restore window on that autosave.
 
-A person always sees their own unsaved work on posts they can edit. Other people's autosaves need the same capability the restore window asks for (`axle_block_restore_autosaves_capability`). Everyone else gets no name, no title and no count. Only autosaves from the last 30 days are read (`axle_block_restore_unsaved_days`), 200 at a time (`axle_block_restore_unsaved_scan`). The ability returns the person's own work only, as the other abilities leave other people's autosaves out.
+A person always sees their own unsaved work on posts they can edit. Other people's autosaves need the same capability the restore window asks for (`axle_block_restore_autosaves_capability`). Everyone else gets no name, no title and no count. Only autosaves from the last 30 days are read (`axle_block_restore_unsaved_days`), 200 at a time (`axle_block_restore_unsaved_scan`). The list is read once a minute at most, and saving or trashing a post clears it (`axle_block_restore_unsaved_cache_seconds`, zero turns it off). The ability returns the person's own work only, as the other abilities leave other people's autosaves out.
 
 ## Anchor guard
 
@@ -302,6 +302,7 @@ PHP:
 | `axle_block_restore_unsaved_limit` | filter | `( int $limit )`. Most posts the unsaved work list shows. Default 20 |
 | `axle_block_restore_unsaved_days` | filter | `( int $days )`. How many days back an autosave counts as unsaved work. Default 30 |
 | `axle_block_restore_unsaved_scan` | filter | `( int $scan )`. How many autosaves one lookup reads before it checks who may see them. Default 200 |
+| `axle_block_restore_unsaved_cache_seconds` | filter | `( int $seconds )`. How long the list of autosaves is kept before it is read again. Zero turns the cache off. Default 60 |
 | `axle_block_restore_unsaved_empty_message` | filter | `( string $message )`. The line the widget shows when nothing is waiting |
 | `axle_block_restore_unsaved` | filter | `( array $items, bool $own_only )`. The list, after the permission checks. Each item: `post_id`, `title`, `post_type`, `autosave_id`, `author_id`, `author`, `own`, `date_gmt`, `link` |
 | `axle_block_restore_unsaved_listed` | action | `( array $items, bool $own_only )`. After the list was read for the current person |
