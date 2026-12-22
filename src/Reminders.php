@@ -95,7 +95,7 @@ final class Reminders implements Service {
 	}
 
 	/**
-	 * Autosaves written at least a set time ago, newer than their post's last save, newest first.
+	 * Autosaves of people who want the reminder, written at least a set time ago and newer than their post's last save, newest first.
 	 *
 	 * Only the write time is compared, not who may see what: the caller checks each person's rights on each post.
 	 *
@@ -117,32 +117,64 @@ final class Reminders implements Service {
 		 */
 		$days = max( 1, (int) apply_filters( 'axle_block_restore_reminder_days', 7 ) );
 		/**
-		 * Filters how many autosaves one daily run reads.
+		 * Filters how many autosaves one read of the daily run takes. The run reads batch after batch until none are left.
 		 *
 		 * @param int $scan Default 500.
 		 */
 		$scan  = max( 1, (int) apply_filters( 'axle_block_restore_reminder_scan', 500 ) );
 		$older = gmdate( 'Y-m-d H:i:s', time() - $hours * HOUR_IN_SECONDS );
 		$newer = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
+		$after = 0;
+		$found = array();
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One bounded daily read of autosaves joined to their post, run from WP-Cron; WP_Query cannot compare two columns.
-		return (array) $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT a.ID, a.post_parent, a.post_author, a.post_modified_gmt
-				FROM {$wpdb->posts} a
-				INNER JOIN {$wpdb->posts} p ON p.ID = a.post_parent
-				WHERE a.post_type = 'revision' AND a.post_status = 'inherit'
-				AND a.post_name = CONCAT( a.post_parent, '-autosave-v1' )
-				AND a.post_modified_gmt > %s AND a.post_modified_gmt <= %s AND a.post_modified_gmt > p.post_modified_gmt
-				AND p.post_status NOT IN ( 'trash', 'auto-draft' )
-				ORDER BY a.post_author ASC, a.post_modified_gmt DESC
-				LIMIT %d",
-				$newer,
-				$older,
-				$scan
-			)
+		// Walked by ID in batches, and only the rows of people who want the mail are kept, so a busy site cannot push one person's work out of a fixed window.
+		do {
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A bounded daily read of autosaves joined to their post, run from WP-Cron; WP_Query cannot compare two columns.
+			$rows = (array) $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT a.ID, a.post_parent, a.post_author, a.post_modified_gmt
+					FROM {$wpdb->posts} a
+					INNER JOIN {$wpdb->posts} p ON p.ID = a.post_parent
+					WHERE a.post_type = 'revision' AND a.post_status = 'inherit'
+					AND a.post_name = CONCAT( a.post_parent, '-autosave-v1' )
+					AND a.post_modified_gmt > %s AND a.post_modified_gmt <= %s AND a.post_modified_gmt > p.post_modified_gmt
+					AND p.post_status NOT IN ( 'trash', 'auto-draft' )
+					AND a.ID > %d
+					ORDER BY a.ID ASC
+					LIMIT %d",
+					$newer,
+					$older,
+					$after,
+					$scan
+				)
+			);
+			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+			$read   = count( $rows );
+			$wanted = array();
+			foreach ( $rows as $row ) {
+				$after  = max( $after, (int) $row->ID );
+				$author = (int) $row->post_author;
+				if ( ! isset( $wanted[ $author ] ) ) {
+					$wanted[ $author ] = self::wants( $author );
+				}
+				if ( $wanted[ $author ] ) {
+					$found[] = $row;
+				}
+			}
+		} while ( $read >= $scan );
+
+		// Newest write first, as the list for one person reads.
+		usort(
+			$found,
+			static function ( $a, $b ): int {
+				$by_date = strcmp( (string) $b->post_modified_gmt, (string) $a->post_modified_gmt );
+
+				return 0 !== $by_date ? $by_date : (int) $a->ID <=> (int) $b->ID;
+			}
 		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		return $found;
 	}
 
 	/**
@@ -265,7 +297,7 @@ final class Reminders implements Service {
 			$lines[] = sprintf(
 				/* translators: 1: post title, 2: time span such as "2 days", 3: link. */
 				__( '%1$s, last autosaved %2$s ago: %3$s', 'axle-block-restore' ),
-				'' !== $item['title'] ? $item['title'] : __( '(no title)', 'axle-block-restore' ),
+				'' !== $item['title'] ? wp_specialchars_decode( $item['title'], ENT_QUOTES ) : __( '(no title)', 'axle-block-restore' ),
 				$when ? human_time_diff( (int) $when ) : '?',
 				$item['link']
 			);

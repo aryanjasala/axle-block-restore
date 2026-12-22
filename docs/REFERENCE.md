@@ -326,7 +326,7 @@ PHP:
 | `axle_block_restore_reminder_default` | filter | `( bool $default, int $user_id )`. Whether people who never chose get the reminder. Default false |
 | `axle_block_restore_reminder_after_hours` | filter | `( int $hours )`. How old an autosave must be to count as forgotten. Default 24, at least 1 |
 | `axle_block_restore_reminder_days` | filter | `( int $days )`. How far back a forgotten autosave is still mailed about. Default 7 |
-| `axle_block_restore_reminder_scan` | filter | `( int $scan )`. Autosaves one daily run reads. Default 500 |
+| `axle_block_restore_reminder_scan` | filter | `( int $scan )`. Autosaves one read of the daily run takes, one batch after another until none are left. Default 500 |
 | `axle_block_restore_reminder_max_posts` | filter | `( int $max )`. Posts one reminder lists. Default 10 |
 | `axle_block_restore_reminder_items` | filter | `( array $items, WP_User $user )`. The posts one person is reminded about, after their own rights were checked. Each: `post_id`, `title`, `autosave_id`, `date_gmt`, `link` |
 | `axle_block_restore_reminder_mail` | filter | `( array $mail, WP_User $user, array $items )`. `to`, `subject` and `message` before sending. An empty `to` skips the person |

@@ -54,7 +54,11 @@ final class RemindersTest extends TestCase {
 			public function prepare( $query, ...$args ) {
 				return $query;
 			}
+			public $pages = null;
 			public function get_results( $query ) {
+				if ( is_array( $this->pages ) ) {
+					return array_shift( $this->pages ) ?: array();
+				}
 				return $this->rows;
 			}
 			public function get_blog_prefix() {
@@ -185,6 +189,21 @@ final class RemindersTest extends TestCase {
 		$this->assertSame( 'You left unsaved work on 2 posts on Example', $this->mail[0]['subject'] );
 		$this->assertStringContainsString( 'post=7&action=edit&axle-block-restore=history&revision=100', $this->mail[0]['message'] );
 		$this->assertStringNotContainsString( 'post=9', $this->mail[0]['message'], 'another person\'s autosave is never listed' );
+	}
+
+	public function test_a_person_is_found_even_when_other_people_fill_the_first_batches(): void {
+		$this->meta[5][ Reminders::META_OPTIN ] = '1';
+		Filters\expectApplied( 'axle_block_restore_reminder_scan' )->andReturn( 2 );
+		$GLOBALS['wpdb']->pages = array(
+			array( $this->row( 100, 7, 3 ), $this->row( 101, 8, 3 ) ),
+			array( $this->row( 102, 9, 4 ), $this->row( 103, 10, 4 ) ),
+			array( $this->row( 104, 11, 5 ) ),
+		);
+
+		$results = Reminders::run( true );
+
+		$this->assertCount( 1, $results );
+		$this->assertSame( array( 11 ), $results[0]['posts'] );
 	}
 
 	public function test_a_dry_run_sends_nothing_and_remembers_nothing(): void {
