@@ -18,7 +18,7 @@ test.describe( 'Axle Block Restore: unsaved work reminder', () => {
 		await box.check();
 		await page.getByRole( 'button', { name: 'Update Profile' } ).click();
 		await expect( page.getByLabel( 'Email me when I leave unsaved work on a post' ) ).toBeChecked();
-		expect( wp( 'user', 'meta', 'get', '1', 'axle_block_restore_reminders' ) ).toBe( '1' );
+		expect( wpEval( "echo get_user_meta( 1, 'axle_block_restore_reminders', true );" ) ).toBe( '1' );
 		wp( 'user', 'meta', 'delete', '1', 'axle_block_restore_reminders' );
 	} );
 
@@ -49,7 +49,7 @@ test.describe( 'Axle Block Restore: unsaved work reminder', () => {
 			const exported = JSON.parse( wpEval( `echo wp_json_encode( apply_filters( 'wp_privacy_personal_data_exporters', array() )['axle-block-restore']['callback']( '${ email }' ) );` ) );
 			expect( exported.data[ 0 ].data[ 0 ].value ).toBe( 'Yes' );
 			wpEval( `apply_filters( 'wp_privacy_personal_data_erasers', array() )['axle-block-restore']['callback']( '${ email }' );` );
-			expect( wp( 'user', 'meta', 'get', maria, 'axle_block_restore_reminders' ) ).toBe( '' );
+			expect( wpEval( `echo metadata_exists( 'user', ${ maria }, 'axle_block_restore_reminders' ) ? 'yes' : 'no';` ) ).toBe( 'no' );
 		} finally {
 			wp( 'user', 'delete', maria, '--yes', '--reassign=1' );
 		}
