@@ -243,6 +243,12 @@ final class BlockRevisions {
 			$where = array( $this->insert_at( $blocks, (int) ( $input['position'] ?? $path[0] ), $block ) );
 		}
 
+		// Nobody is signed in on the command line, so WordPress would run its content filter and strip iframes, forms and
+		// attributes from a block that is already stored. A signed-in user keeps their own filter.
+		$unfiltered = 0 === get_current_user_id();
+		if ( $unfiltered ) {
+			kses_remove_filters();
+		}
 		$saved = wp_update_post(
 			array(
 				'ID'           => $post_id,
@@ -250,6 +256,9 @@ final class BlockRevisions {
 			),
 			true
 		);
+		if ( $unfiltered ) {
+			kses_init();
+		}
 		if ( is_wp_error( $saved ) ) {
 			return $saved;
 		}
