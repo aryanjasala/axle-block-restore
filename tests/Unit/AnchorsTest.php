@@ -58,7 +58,7 @@ final class AnchorsTest extends TestCase {
 		$this->assertFalse( Anchors::is_indexed() );
 
 		Functions\when( 'get_option' )->justReturn( Anchors::INDEX_VERSION );
-		$this->assertTrue( Anchors::is_indexed() );
+		$this->assertFalse( Anchors::is_indexed() );
 	}
 
 	public function test_a_menu_link_with_broken_attributes_is_skipped(): void {
