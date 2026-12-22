@@ -93,4 +93,22 @@ test.describe( 'Axle Block Restore: anchor guard', () => {
 			wp( 'user', 'delete', subscriber, '--yes', '--reassign=1' );
 		}
 	} );
+
+	for ( const [ name, answer ] of [
+		[ 'the index is not finished', { status: 200, contentType: 'application/json', body: JSON.stringify( { indexed: false, links: {} } ) } ],
+		[ 'the request fails', { status: 500, contentType: 'application/json', body: JSON.stringify( { code: 'oops', message: 'Failed.' } ) } ],
+	] ) {
+		test( `says so when ${ name }, instead of showing nothing`, async ( { page } ) => {
+			const { target } = setup();
+			await page.route( /axle-block-restore(\/|%2F)v1(\/|%2F)anchors/, ( route ) => route.fulfill( answer ) );
+			await openEditor( page, target );
+			// The guard takes its starting point a moment after the editor loads; a block removed before that is part of it.
+			await page.waitForTimeout( 1500 );
+
+			await removeBlock( page, 0 );
+
+			const notice = page.locator( NOTICE ).filter( { hasText: '#pricing' } );
+			await expect( notice ).toContainText( 'pages that link to it may be missed' );
+		} );
+	}
 } );

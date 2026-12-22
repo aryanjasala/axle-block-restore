@@ -250,7 +250,7 @@ final class Autosaves implements Service {
 	 *
 	 * @return bool
 	 */
-	private static function is_shell(): bool {
+	public static function is_shell(): bool {
 		return defined( 'WP_CLI' ) && WP_CLI && 0 === get_current_user_id();
 	}
 }
