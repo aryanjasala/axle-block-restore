@@ -27,12 +27,17 @@ final class Unsaved implements Service {
 
 	public const WIDGET = 'axle_block_restore_unsaved';
 
+	public const CACHE_PREFIX = 'axle_block_restore_unsaved_';
+
 	/**
 	 * Adds the hooks.
 	 */
 	public function register(): void {
 		add_action( 'wp_dashboard_setup', array( $this, 'add_widget' ) );
 		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
+		foreach ( array( 'save_post', 'deleted_post', 'trashed_post', 'untrashed_post' ) as $hook ) {
+			add_action( $hook, array( $this, 'forget' ) );
+		}
 	}
 
 	/**
@@ -141,8 +146,6 @@ final class Unsaved implements Service {
 	 * @return array[] Each: post_id, title, post_type, autosave_id, author_id, author, own, date_gmt, link.
 	 */
 	public static function find( int $limit = 0, bool $own_only = false ): array {
-		global $wpdb;
-
 		/**
 		 * Filters how many posts with unsaved work the list shows at most.
 		 *
@@ -166,24 +169,10 @@ final class Unsaved implements Service {
 		$scan  = max( $limit, (int) apply_filters( 'axle_block_restore_unsaved_scan', 200 ) );
 		$since = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
 
-		// One bounded read of autosaves joined to their post. The autosave's name is its post's ID plus a fixed suffix, so the join needs no scan of other revisions.
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A joined, bounded read WP_Query cannot express. The result changes with every autosave, so it is not cached.
-		$rows = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT a.ID, a.post_parent, a.post_author, a.post_date_gmt, a.post_modified_gmt
-				FROM {$wpdb->posts} a
-				INNER JOIN {$wpdb->posts} p ON p.ID = a.post_parent
-				WHERE a.post_type = 'revision' AND a.post_status = 'inherit'
-				AND a.post_name = CONCAT( a.post_parent, '-autosave-v1' )
-				AND a.post_modified_gmt > %s AND a.post_modified_gmt > p.post_modified_gmt
-				AND p.post_status NOT IN ( 'trash', 'auto-draft' )
-				ORDER BY a.post_modified_gmt DESC, a.ID DESC
-				LIMIT %d",
-				$since,
-				$scan
-			)
-		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		// Without the right to see other people's autosaves, the scan reads this person's own only, so other people's newer ones cannot push theirs out of the window.
+		$mine_only = $own_only || ! self::may_see_others();
+
+		$rows = self::read_rows( $since, $days, $scan, $mine_only );
 
 		$items = array();
 		foreach ( (array) $rows as $row ) {
@@ -215,6 +204,110 @@ final class Unsaved implements Service {
 		do_action( 'axle_block_restore_unsaved_listed', $items, $own_only );
 
 		return $items;
+	}
+
+	/**
+	 * Whether the current person may see other people's autosaves on at least one post type.
+	 *
+	 * @return bool
+	 */
+	private static function may_see_others(): bool {
+		if ( Autosaves::is_shell() ) {
+			return true;
+		}
+		foreach ( Plugin::all_post_types() as $post_type ) {
+			if ( current_user_can( Autosaves::capability( (string) $post_type ) ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Reads the autosave rows, from a short cache when there is one.
+	 *
+	 * The read is one bounded join over every revision, which is slow on a site with many of them, so the rows are kept for a minute. Permission checks run on every request after this.
+	 *
+	 * @param string $since     Oldest modified date, GMT.
+	 * @param int    $days      Days back, part of the cache check.
+	 * @param int    $scan      Rows to read, part of the cache check.
+	 * @param bool   $mine_only Only the current person's own autosaves.
+	 * @return object[]
+	 */
+	private static function read_rows( string $since, int $days, int $scan, bool $mine_only ): array {
+		global $wpdb;
+
+		/**
+		 * Filters how many seconds the list of autosaves is kept before it is read again. Zero turns the cache off.
+		 *
+		 * Saving or trashing a post clears it for the current person and for the site-wide list.
+		 *
+		 * @param int $seconds Default 60.
+		 */
+		$ttl = max( 0, (int) apply_filters( 'axle_block_restore_unsaved_cache_seconds', MINUTE_IN_SECONDS ) );
+		$key = self::cache_key( $mine_only );
+
+		if ( $ttl > 0 ) {
+			$cached = get_transient( $key );
+			if ( is_array( $cached ) && ( $cached['days'] ?? 0 ) === $days && ( $cached['scan'] ?? 0 ) === $scan && isset( $cached['rows'] ) && is_array( $cached['rows'] ) ) {
+				return $cached['rows'];
+			}
+		}
+
+		// One bounded read of autosaves joined to their post. The autosave's name is its post's ID plus a fixed suffix, so the join needs no scan of other revisions.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A joined, bounded read WP_Query cannot express. It is cached in a short transient just below.
+		$rows = (array) $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT a.ID, a.post_parent, a.post_author, a.post_date_gmt, a.post_modified_gmt
+				FROM {$wpdb->posts} a
+				INNER JOIN {$wpdb->posts} p ON p.ID = a.post_parent
+				WHERE a.post_type = 'revision' AND a.post_status = 'inherit'
+				AND a.post_name = CONCAT( a.post_parent, '-autosave-v1' )
+				AND a.post_modified_gmt > %s AND a.post_modified_gmt > p.post_modified_gmt
+				AND p.post_status NOT IN ( 'trash', 'auto-draft' )
+				AND ( %d = 0 OR a.post_author = %d )
+				ORDER BY a.post_modified_gmt DESC, a.ID DESC
+				LIMIT %d",
+				$since,
+				$mine_only ? 1 : 0,
+				get_current_user_id(),
+				$scan
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		if ( $ttl > 0 ) {
+			set_transient(
+				$key,
+				array(
+					'days' => $days,
+					'scan' => $scan,
+					'rows' => $rows,
+				),
+				$ttl
+			);
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * Cache key of the list for the current person, or for everybody's autosaves.
+	 *
+	 * @param bool $mine_only Own autosaves only.
+	 * @return string
+	 */
+	private static function cache_key( bool $mine_only ): string {
+		return self::CACHE_PREFIX . ( $mine_only ? 'u' . get_current_user_id() : 'all' );
+	}
+
+	/**
+	 * Drops the cached lists the current person reads, after a post changed.
+	 */
+	public function forget(): void {
+		delete_transient( self::cache_key( true ) );
+		delete_transient( self::cache_key( false ) );
 	}
 
 	/**
