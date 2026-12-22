@@ -229,6 +229,7 @@ Restoring only the content or only the styling is an editor feature: the saved m
 | `wp axle-block-restore anchors <post> [--anchor=<anchor>]` | Pages that link to anchors of a post |
 | `wp axle-block-restore anchors-index` | Builds the index of anchor links for every post, in batches |
 | `wp axle-block-restore remind [--dry-run]` | Sends the unsaved work reminders now, or lists who would get one |
+| `wp axle-block-restore dead-anchors [--rescan] [--limit=200]` | Links whose `#anchor` is gone from the page they point at. `--rescan` checks every link now |
 
 Without `--user`, `restore` saves the rest of the post as it is, embeds and scripts included: WP-CLI turns WordPress's HTML filter (kses) off when no user is given. With `--user`, that person's rights apply, as in the editor: for someone without `unfiltered_html`, WordPress filters the whole post, not only the restored block.
 
@@ -254,15 +255,27 @@ The choice and the notes are personal data. They are in the personal data export
 
 ## Anchor guard
 
-Removing or renaming a block's anchor leaves every link that ends in `#pricing` jumping to the top of the page. In the post editor the plugin remembers the anchors the post had when it loaded or was last saved. When one is gone and other pages link to it, a notice names those pages (up to five) and offers **Put the anchor back** when the block is still there, or **Show removed blocks** when it is not. The notice goes when the anchor is back, and after a save.
+Removing or renaming a block's anchor leaves every link that ends in `#pricing` jumping to the top of the page. In the post editor the plugin remembers the anchors the post had when it loaded or was last saved. When one is gone and other pages link to it, a notice names those pages (up to five) and offers **Put the anchor back** when the block is still there, or **Show removed blocks** when it is not. While the first index is still running, or when the request fails, the notice says the check may have missed pages, so an empty answer is never passed off as "nobody links here". The notice goes when the anchor is back, and after a save.
 
-The pages come from an index, not a scan: when a post is saved, each link in it that ends in an anchor and points at a page of this site is stored as a meta row on that post, `_axle_block_restore_anchor_link`, with the value `<target post ID>#<anchor>`. A link with no address (`#team`) points at the post itself. The first index of an existing site is built in the background by WP-Cron, 50 posts at a time, or at once with `wp axle-block-restore anchors-index`. `GET /axle-block-restore/v1/anchors/<post>?anchors[]=pricing` answers from it. It needs `edit_post` on the post, and lists only pages the person may read.
+The pages come from an index, not a scan: when a post is saved, each link in it that ends in an anchor and points at a page of this site is stored as a meta row on that post, `_axle_block_restore_anchor_link`, with the value `<target post ID>#<anchor>`. A link with no address (`#team`) points at the post itself. Menu links count too: a Navigation Link or Submenu block keeps its address in the block comment, not in an `<a>`, and the index reads it from there. The first index of an existing site is built in the background by WP-Cron, 50 posts at a time, or at once with `wp axle-block-restore anchors-index`. When a post type is added later, the index counts as incomplete again and runs once more, so its posts are covered. `GET /axle-block-restore/v1/anchors/<post>?anchors[]=pricing` answers from it. It needs `edit_post` on the post, and lists only pages the person may read.
+
+## Dead anchors
+
+The anchor guard works while you edit. The dead anchor check works afterwards: a menu or a page links to `/pricing/#plans`, the heading was renamed months ago, and the link now opens the page at the top. Nobody sees it.
+
+Once the index of links is complete, a pass reads it in batches of 100 rows by WP-Cron, at most once a day (`axle_block_restore_dead_anchors_interval`), starting when an admin screen loads. For each link it asks which anchors the target page has now: every `id` and `name` in its stored markup, and every block `anchor` attribute. A link whose anchor is not among them is dead. Anchors are case sensitive, as in a browser. The result is saved in one option, up to 200 links, with the total.
+
+Left out on purpose: `top`, `comments`, `respond`, `content`, `main`, `primary`, anything that starts with `comment-` or `:~:` (the browser or the theme makes those), links whose target page is gone or in the Trash, and links on pages in the Trash. Some themes add ids to headings when the page is shown, so they are not in the stored content; add them with `axle_block_restore_dead_anchors_target_anchors`, or hide the fragment with `axle_block_restore_dead_anchors_ignore`.
+
+`wp axle-block-restore dead-anchors` lists the last result, and `--rescan` checks every link now. The Site Health test and the `list-dead-anchors` ability list only links on pages the person may edit that point at pages they may read. `axle_block_restore_dead_anchors_enabled` turns the whole check off. Nothing is changed on any page: the list is for you to fix.
 
 ## Site Health
 
 Tools > Site Health has a test, **Revisions for Axle Block Restore**. It is recommended when a post type that has the plugin keeps no revisions (named by its label, such as Patterns) (`WP_POST_REVISIONS` set to 0 or false, or a `wp_revisions_to_keep` filter), because there is then nothing to restore from.
 
 A second test, **Anchor links for Axle Block Restore**, is recommended while the first index of anchor links is not complete, which happens when WP-Cron does not run.
+
+A third test, **Links to anchors for Axle Block Restore**, is recommended when a link on the site points at an anchor its page no longer has. It names up to ten of them, with a link to edit the page that holds each.
 
 ## The states of the window
 
@@ -331,6 +344,14 @@ PHP:
 | `axle_block_restore_reminder_items` | filter | `( array $items, WP_User $user )`. The posts one person is reminded about, after their own rights were checked. Each: `post_id`, `title`, `autosave_id`, `date_gmt`, `link` |
 | `axle_block_restore_reminder_mail` | filter | `( array $mail, WP_User $user, array $items )`. `to`, `subject` and `message` before sending. An empty `to` skips the person |
 | `axle_block_restore_reminder_sent` | action | `( int $user_id, array $items )`. After a reminder was sent |
+| `axle_block_restore_dead_anchors_enabled` | filter | `( bool $enabled )`. Whether the site is checked for links to anchors that are gone. Default true |
+| `axle_block_restore_dead_anchors_ignore` | filter | `( string[] $fragments )`. Fragments the check never reports. Default `top`, `comments`, `respond`, `content`, `main`, `primary` |
+| `axle_block_restore_dead_anchors_target_anchors` | filter | `( string[] $anchors, int $post_id )`. Anchors a page has, for the check. Add the ones a theme makes when the page is shown |
+| `axle_block_restore_dead_anchors_batch` | filter | `( int $size )`. Index rows per batch of the check. Default 100 |
+| `axle_block_restore_dead_anchors_max` | filter | `( int $max )`. Most dead links kept. The total is still counted. Default 200 |
+| `axle_block_restore_dead_anchors_interval` | filter | `( int $seconds )`. Time between two checks. Default one day, at least one hour |
+| `axle_block_restore_dead_anchors` | filter | `( array $items )`. Dead links listed for the current person, after the permission checks. Each: `post_id`, `title`, `edit`, `link`, `target`, `target_title`, `anchor` |
+| `axle_block_restore_dead_anchors_scanned` | action | `( array $items, int $total )`. After a pass over the links finished. Each item: `post_id`, `target`, `anchor` |
 | `axle_block_restore_anchor_links` | filter | `( array $found, int $post_id, array $anchors )`. Pages that link to anchors of a post, by anchor, after the permission checks. Each page: `id`, `title`, `link`, `edit`, `self` |
 | `axle_block_restore_anchors_checked` | action | `( int $post_id, array $found )`. After the pages that link to a post's anchors were looked up |
 | `axle_block_restore_anchors_indexed` | action | `( int $post_id, string[] $links )`. After the anchor links of a post were indexed. Each link is `<target post ID>#<anchor>` |
@@ -374,7 +395,9 @@ JavaScript, through `wp.hooks`:
 | `axleBlockRestore.footnotesRestored` | action | `( { notes, block, revisionId } )`. After the footnotes of a restored block were added to the post |
 | `axleBlockRestore.anchorGuardEnabled` | filter | `( boolean enabled )`. Whether the editor warns about removed or renamed anchors that other pages link to. Default true |
 | `axleBlockRestore.anchorGuardMessage` | filter | `( string message, Object lost, Object[] pages )`. The warning. `lost` has `anchor`, `kind` (`renamed` or `removed`), `clientId` and `newAnchor` |
+| `axleBlockRestore.anchorGuardUnsureMessage` | filter | `( string message, Object lost )`. The notice shown when an anchor is gone and the check cannot say who links to it, because the index is not finished or the request failed |
 | `axleBlockRestore.anchorLinksFound` | action | `( { anchor, pages, postId } )`. After the editor warned about an anchor |
+| `axleBlockRestore.anchorLinksUnknown` | action | `( { anchor, postId } )`. After the editor said it cannot tell who links to an anchor |
 
 ```js
 // No restoring for reusable blocks, and log every restore.
@@ -416,6 +439,7 @@ In the editor the plugin guesses which old block matches which current one. An a
 | `axle-block-restore/find-text` | Read-only. Blocks in old revisions containing `text`, and whether each is still in the post |
 | `axle-block-restore/list-unsaved-work` | Read-only. Posts where the current person has an autosave newer than the last save. Their own work only, on posts they may edit |
 | `axle-block-restore/list-anchor-links` | Read-only. Pages that link to anchors of `post_id`, by anchor. Needs `edit_post` on the post. Pages the person may not read are left out |
+| `axle-block-restore/list-dead-anchors` | Read-only. Links that end in an anchor their page no longer has, from the last check. Needs `edit_posts`, and lists only pages the person may edit that point at pages they may read |
 
 All four need `edit_post` on that post, in a post type that has Axle Block Restore, and the capability the editor asks for (`axle_block_restore_capability`), so narrowing that filter narrows the abilities too. A revision is only read through its parent post, and other people's autosaves are never read. The find abilities look through 20 revisions by default, 50 at most (`axle_block_restore_max_revisions`).
 
@@ -433,4 +457,4 @@ The plugin adds five read-only routes and one read-only field to revision respon
 
 ## Data
 
-Restores are normal editor changes, saved when the post is updated. The only thing the plugin stores is the index of anchor links: one `_axle_block_restore_anchor_link` meta row per link on the linking post, two options (`axle_block_restore_anchors_indexed`, `axle_block_restore_anchors_cursor`) and one WP-Cron event (`axle_block_restore_index_anchors`) while the first index is built. The reminder keeps one user meta key for the choice (`axle_block_restore_reminders`) and one per site for the posts a person was told about (`<prefix>axle_block_restore_reminded`). Deleting the plugin removes all of it, on every site of a network. The index holds post IDs and anchor names, no personal data.
+Restores are normal editor changes, saved when the post is updated. The only thing the plugin stores for restoring is the index of anchor links: one `_axle_block_restore_anchor_link` meta row per link on the linking post, two options (`axle_block_restore_anchors_indexed`, `axle_block_restore_anchors_cursor`) and one WP-Cron event (`axle_block_restore_index_anchors`) while the first index is built. The dead anchor check keeps its last result in one option (`axle_block_restore_dead_anchors`, plus `axle_block_restore_dead_anchors_scan` while a pass runs) and uses the WP-Cron event `axle_block_restore_scan_dead_anchors`. The reminder keeps one user meta key for the choice (`axle_block_restore_reminders`) and one per site for the posts a person was told about (`<prefix>axle_block_restore_reminded`). Deleting the plugin removes all of it, on every site of a network. The index and the result hold post IDs and anchor names, no personal data.

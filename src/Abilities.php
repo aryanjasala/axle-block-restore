@@ -306,6 +306,40 @@ final class Abilities implements Service {
 			),
 			array( $this, 'list_anchor_links' )
 		);
+
+		$this->ability(
+			'list-dead-anchors',
+			__( 'List links to anchors that are gone', 'axle-block-restore' ),
+			__( 'Links on the site that end in an #anchor their page no longer has, from the last check. Only pages the current person may edit. Read-only.', 'axle-block-restore' ),
+			array(
+				'type'                 => 'object',
+				'properties'           => array(
+					'limit' => array(
+						'type'    => 'integer',
+						'minimum' => 1,
+						'maximum' => 200,
+						'default' => 50,
+					),
+				),
+				'additionalProperties' => false,
+			),
+			array(
+				'type'  => 'array',
+				'items' => array(
+					'type'       => 'object',
+					'properties' => array(
+						'post_id'      => array( 'type' => 'integer' ),
+						'title'        => array( 'type' => 'string' ),
+						'link'         => array( 'type' => 'string' ),
+						'anchor'       => array( 'type' => 'string' ),
+						'target_id'    => array( 'type' => 'integer' ),
+						'target_title' => array( 'type' => 'string' ),
+					),
+				),
+			),
+			array( $this, 'list_dead_anchors' ),
+			array( $this, 'can_list_unsaved' )
+		);
 	}
 
 	/**
@@ -375,6 +409,28 @@ final class Abilities implements Service {
 		}
 
 		return $found;
+	}
+
+	/**
+	 * Execute callback of `list-dead-anchors`.
+	 *
+	 * @param array|null $input Ability input.
+	 * @return array[]
+	 */
+	public function list_dead_anchors( $input = null ): array {
+		return array_map(
+			static function ( array $item ): array {
+				return array(
+					'post_id'      => $item['post_id'],
+					'title'        => $item['title'],
+					'link'         => $item['link'],
+					'anchor'       => $item['anchor'],
+					'target_id'    => $item['target'],
+					'target_title' => $item['target_title'],
+				);
+			},
+			DeadAnchors::find( (int) ( ( (array) $input )['limit'] ?? 50 ) )
+		);
 	}
 
 	/**

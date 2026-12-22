@@ -10,6 +10,7 @@ namespace AryanX\Axle\BlockRestore;
 use AryanX\Axle\BlockRestore\Cli\Command;
 use AryanX\Axle\BlockRestore\Editor\Assets;
 use AryanX\Axle\BlockRestore\Health\AnchorIndex;
+use AryanX\Axle\BlockRestore\Health\DeadAnchors as DeadAnchorsHealth;
 use AryanX\Axle\BlockRestore\Health\Revisions;
 use AryanX\Axle\BlockRestore\Rest\PostSearch;
 use AryanX\Axle\BlockRestore\Rest\RevisionAuthor;
@@ -36,7 +37,7 @@ final class Plugin {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
 
-			$services = array( new Assets(), new RevisionAuthor(), new RevisionContent(), new PostSearch(), new Autosaves(), new Footnotes(), new Unsaved(), new Reminders(), new RemindersProfile(), new RemindersPrivacy(), new Anchors(), new DeepLink(), new Abilities(), new Revisions(), new AnchorIndex() );
+			$services = array( new Assets(), new RevisionAuthor(), new RevisionContent(), new PostSearch(), new Autosaves(), new Footnotes(), new Unsaved(), new Reminders(), new RemindersProfile(), new RemindersPrivacy(), new Anchors(), new DeadAnchors(), new DeepLink(), new Abilities(), new Revisions(), new AnchorIndex(), new DeadAnchorsHealth() );
 			foreach ( $services as $service ) {
 				$service->register();
 			}

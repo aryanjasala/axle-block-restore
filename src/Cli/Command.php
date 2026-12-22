@@ -10,6 +10,7 @@ namespace AryanX\Axle\BlockRestore\Cli;
 use AryanX\Axle\BlockRestore\Anchors;
 use AryanX\Axle\BlockRestore\BlockRevisions;
 use AryanX\Axle\BlockRestore\Reminders;
+use AryanX\Axle\BlockRestore\DeadAnchors;
 use AryanX\Axle\BlockRestore\Unsaved;
 
 defined( 'ABSPATH' ) || exit;
@@ -511,6 +512,70 @@ final class Command {
 			);
 		}
 		$this->print_items( $items, array( 'user_id', 'email', 'posts', 'sent' ), $assoc_args );
+	}
+
+	/**
+	 * Lists the links on the site that jump to an anchor their page no longer has.
+	 *
+	 * Reads the result of the last check, which runs in the background once a day.
+	 * With --rescan it checks every indexed link now. Run `anchors-index` first
+	 * on a site that had many posts before the plugin.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--rescan]
+	 * : Check every link now instead of reading the last result.
+	 *
+	 * [--limit=<number>]
+	 * : Most links to list.
+	 * ---
+	 * default: 200
+	 * ---
+	 *
+	 * [--format=<format>]
+	 * : Output format.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - csv
+	 *   - yaml
+	 *   - count
+	 * ---
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp axle-block-restore dead-anchors
+	 *     wp axle-block-restore dead-anchors --rescan --format=json
+	 *
+	 * @subcommand dead-anchors
+	 *
+	 * @param string[]             $args       Positional arguments.
+	 * @param array<string,string> $assoc_args Flags.
+	 */
+	public function dead_anchors( $args, $assoc_args ): void {
+		unset( $args );
+		if ( isset( $assoc_args['rescan'] ) ) {
+			if ( ! Anchors::is_indexed() ) {
+				\WP_CLI::error( 'The index of links is not complete. Run: wp axle-block-restore anchors-index' );
+			}
+			$result = DeadAnchors::scan_now();
+			\WP_CLI::log( sprintf( 'Found %d links to anchors that are gone.', $result['total'] ) );
+		}
+
+		$items = array();
+		foreach ( DeadAnchors::find( (int) ( $assoc_args['limit'] ?? 200 ) ) as $item ) {
+			$items[] = array(
+				'page_id'      => $item['post_id'],
+				'title'        => $item['title'],
+				'anchor'       => $item['anchor'],
+				'target_id'    => $item['target'],
+				'target_title' => $item['target_title'],
+				'link'         => $item['link'],
+			);
+		}
+		$this->print_items( $items, array( 'page_id', 'title', 'anchor', 'target_id', 'target_title', 'link' ), $assoc_args );
 	}
 
 	/**
