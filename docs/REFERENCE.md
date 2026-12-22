@@ -239,13 +239,13 @@ A footnote in a paragraph is only a marker (`<sup data-fn="...">`). The text of 
 
 WordPress keeps an autosave for each person who edits a post, and shows it only when that post is opened. The **Unsaved work** widget on the Dashboard, `GET /axle-block-restore/v1/unsaved`, `wp axle-block-restore unsaved` and the `list-unsaved-work` ability list posts that have an autosave newer than the post's last save, newest first, with who and how long ago. The link opens the post with the restore window on that autosave.
 
-A person always sees their own unsaved work on posts they can edit. Other people's autosaves need the same capability the restore window asks for (`axle_block_restore_autosaves_capability`). Everyone else gets no name, no title and no count. Only autosaves from the last 30 days are read (`axle_block_restore_unsaved_days`), 200 at a time (`axle_block_restore_unsaved_scan`). The ability returns the person's own work only, as the other abilities leave other people's autosaves out.
+A person always sees their own unsaved work on posts they can edit. Other people's autosaves need the same capability the restore window asks for (`axle_block_restore_autosaves_capability`). Everyone else gets no name, no title and no count. Only autosaves from the last 30 days are read (`axle_block_restore_unsaved_days`), 200 at a time (`axle_block_restore_unsaved_scan`). The list is read once a minute at most, and saving or trashing a post clears it (`axle_block_restore_unsaved_cache_seconds`, zero turns it off). The ability returns the person's own work only, as the other abilities leave other people's autosaves out.
 
 ## Anchor guard
 
-Removing or renaming a block's anchor leaves every link that ends in `#pricing` jumping to the top of the page. In the post editor the plugin remembers the anchors the post had when it loaded or was last saved. When one is gone and other pages link to it, a notice names those pages (up to five) and offers **Put the anchor back** when the block is still there, or **Show removed blocks** when it is not. The notice goes when the anchor is back, and after a save.
+Removing or renaming a block's anchor leaves every link that ends in `#pricing` jumping to the top of the page. In the post editor the plugin remembers the anchors the post had when it loaded or was last saved. When one is gone and other pages link to it, a notice names those pages (up to five) and offers **Put the anchor back** when the block is still there, or **Show removed blocks** when it is not. While the first index is still running, or when the request fails, the notice says the check may have missed pages, so an empty answer is never passed off as "nobody links here". The notice goes when the anchor is back, and after a save.
 
-The pages come from an index, not a scan: when a post is saved, each link in it that ends in an anchor and points at a page of this site is stored as a meta row on that post, `_axle_block_restore_anchor_link`, with the value `<target post ID>#<anchor>`. A link with no address (`#team`) points at the post itself. The first index of an existing site is built in the background by WP-Cron, 50 posts at a time, or at once with `wp axle-block-restore anchors-index`. `GET /axle-block-restore/v1/anchors/<post>?anchors[]=pricing` answers from it. It needs `edit_post` on the post, and lists only pages the person may read.
+The pages come from an index, not a scan: when a post is saved, each link in it that ends in an anchor and points at a page of this site is stored as a meta row on that post, `_axle_block_restore_anchor_link`, with the value `<target post ID>#<anchor>`. A link with no address (`#team`) points at the post itself. Menu links count too: a Navigation Link or Submenu block keeps its address in the block comment, not in an `<a>`, and the index reads it from there. The first index of an existing site is built in the background by WP-Cron, 50 posts at a time, or at once with `wp axle-block-restore anchors-index`. When a post type is added later, the index counts as incomplete again and runs once more, so its posts are covered. `GET /axle-block-restore/v1/anchors/<post>?anchors[]=pricing` answers from it. It needs `edit_post` on the post, and lists only pages the person may read.
 
 ## Site Health
 
@@ -302,6 +302,7 @@ PHP:
 | `axle_block_restore_unsaved_limit` | filter | `( int $limit )`. Most posts the unsaved work list shows. Default 20 |
 | `axle_block_restore_unsaved_days` | filter | `( int $days )`. How many days back an autosave counts as unsaved work. Default 30 |
 | `axle_block_restore_unsaved_scan` | filter | `( int $scan )`. How many autosaves one lookup reads before it checks who may see them. Default 200 |
+| `axle_block_restore_unsaved_cache_seconds` | filter | `( int $seconds )`. How long the list of autosaves is kept before it is read again. Zero turns the cache off. Default 60 |
 | `axle_block_restore_unsaved_empty_message` | filter | `( string $message )`. The line the widget shows when nothing is waiting |
 | `axle_block_restore_unsaved` | filter | `( array $items, bool $own_only )`. The list, after the permission checks. Each item: `post_id`, `title`, `post_type`, `autosave_id`, `author_id`, `author`, `own`, `date_gmt`, `link` |
 | `axle_block_restore_unsaved_listed` | action | `( array $items, bool $own_only )`. After the list was read for the current person |
@@ -353,7 +354,9 @@ JavaScript, through `wp.hooks`:
 | `axleBlockRestore.footnotesRestored` | action | `( { notes, block, revisionId } )`. After the footnotes of a restored block were added to the post |
 | `axleBlockRestore.anchorGuardEnabled` | filter | `( boolean enabled )`. Whether the editor warns about removed or renamed anchors that other pages link to. Default true |
 | `axleBlockRestore.anchorGuardMessage` | filter | `( string message, Object lost, Object[] pages )`. The warning. `lost` has `anchor`, `kind` (`renamed` or `removed`), `clientId` and `newAnchor` |
+| `axleBlockRestore.anchorGuardUnsureMessage` | filter | `( string message, Object lost )`. The notice shown when an anchor is gone and the check cannot say who links to it, because the index is not finished or the request failed |
 | `axleBlockRestore.anchorLinksFound` | action | `( { anchor, pages, postId } )`. After the editor warned about an anchor |
+| `axleBlockRestore.anchorLinksUnknown` | action | `( { anchor, postId } )`. After the editor said it cannot tell who links to an anchor |
 
 ```js
 // No restoring for reusable blocks, and log every restore.
