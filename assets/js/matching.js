@@ -1345,13 +1345,24 @@
 	}
 
 	/**
-	 * A copy of a block, and of the blocks inside it, without the link to a Note.
+	 * Text with its inline Note markers removed, keeping the marked words.
 	 *
-	 * A Note is a comment thread kept in `metadata.noteId`. A copy that keeps the
-	 * ID would point at the original block's thread. The block given is not changed.
+	 * @param {string} html Rich text markup.
+	 * @return {string} Markup without `<mark class="wp-note">` wrappers.
+	 */
+	function withoutNoteMarks( html ) {
+		return String( html ).replace( /<mark\b[^>]*\bclass="[^"]*\bwp-note\b[^"]*"[^>]*>([\s\S]*?)<\/mark>/g, '$1' );
+	}
+
+	/**
+	 * A copy of a block, and of the blocks inside it, without the links to Notes.
+	 *
+	 * A Note is a comment thread kept in `metadata.noteId`, and a note on a few words of text is a
+	 * `<mark class="wp-note">` around them. A copy that keeps either would point at the original block's thread.
+	 * The block given is not changed.
 	 *
 	 * @param {{attributes: Object, innerBlocks: Array}} block Block, with its inner blocks.
-	 * @return {Object} Copy with no `metadata.noteId`. An empty `metadata` goes too.
+	 * @return {Object} Copy with no `metadata.noteId` and no inline note marks. An empty `metadata` goes too.
 	 */
 	function withoutNoteIds( block ) {
 		var attributes = Object.assign( {}, block.attributes );
@@ -1366,6 +1377,21 @@
 				delete attributes.metadata;
 			}
 		}
+
+		Object.keys( attributes ).forEach( function ( key ) {
+			var value = attributes[ key ];
+			var markup;
+
+			if ( 'string' === typeof value ) {
+				attributes[ key ] = withoutNoteMarks( value );
+			} else if ( value && 'string' === typeof value.originalHTML && 'function' === typeof value.constructor.fromHTMLString ) {
+				// Rich text values are objects in newer editors; build a new one from the cleaned markup.
+				markup = String( value );
+				if ( withoutNoteMarks( markup ) !== markup ) {
+					attributes[ key ] = value.constructor.fromHTMLString( withoutNoteMarks( markup ) );
+				}
+			}
+		} );
 
 		return Object.assign( {}, block, {
 			attributes: attributes,
