@@ -290,8 +290,9 @@ final class Anchors implements Service {
 			)
 			: array(
 				'key'     => self::META_KEY,
-				'value'   => $post_id . '#',
-				'compare' => 'LIKE',
+				// Anchored at the start: a plain LIKE would also match the posts 112 and 512 for post 12.
+				'value'   => '^' . $post_id . '#',
+				'compare' => 'REGEXP', // phpcs:ignore WordPressVIPMinimum.Performance.RegexpCompare.compare_compare -- Runs on the rows of one meta key, and a LIKE cannot anchor at the start.
 			);
 
 		/**
@@ -431,7 +432,7 @@ final class Anchors implements Service {
 		self::$addresses = array();
 
 		if ( $count < $size ) {
-			update_option( self::OPTION_DONE, self::INDEX_VERSION, false );
+			update_option( self::OPTION_DONE, self::types_key(), false );
 			delete_option( self::OPTION_AFTER );
 		} else {
 			update_option( self::OPTION_AFTER, $last, false );
@@ -442,12 +443,27 @@ final class Anchors implements Service {
 	}
 
 	/**
-	 * Whether the first index of the site is complete.
+	 * A short key for what the index reads and the post types it covers, so a new post type or a newer index version is noticed.
+	 *
+	 * @return string
+	 */
+	public static function types_key(): string {
+		$types = Plugin::post_types();
+		sort( $types );
+
+		return self::INDEX_VERSION . '-' . md5( implode( ',', $types ) );
+	}
+
+	/**
+	 * Whether the first index of the site is complete for the post types it covers now.
+	 *
+	 * The finished flag holds the post types it was built for. When a plugin adds a post type, or the
+	 * `axle_block_restore_post_types` filter changes, the flag no longer matches and the index runs again.
 	 *
 	 * @return bool
 	 */
 	public static function is_indexed(): bool {
-		return (int) get_option( self::OPTION_DONE, 0 ) >= self::INDEX_VERSION;
+		return get_option( self::OPTION_DONE, '' ) === self::types_key();
 	}
 
 	/**

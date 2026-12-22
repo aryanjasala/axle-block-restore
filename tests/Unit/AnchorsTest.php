@@ -58,7 +58,7 @@ final class AnchorsTest extends TestCase {
 		$this->assertFalse( Anchors::is_indexed() );
 
 		Functions\when( 'get_option' )->justReturn( Anchors::INDEX_VERSION );
-		$this->assertTrue( Anchors::is_indexed() );
+		$this->assertFalse( Anchors::is_indexed() );
 	}
 
 	public function test_a_menu_link_with_broken_attributes_is_skipped(): void {
@@ -142,8 +142,8 @@ final class AnchorsTest extends TestCase {
 
 		Anchors::links_to( 7 );
 
-		$this->assertSame( 'LIKE', \WP_Query::$made[0]['meta_query'][0]['compare'] );
-		$this->assertSame( '7#', \WP_Query::$made[0]['meta_query'][0]['value'] );
+		$this->assertSame( 'REGEXP', \WP_Query::$made[0]['meta_query'][0]['compare'] );
+		$this->assertSame( '^7#', \WP_Query::$made[0]['meta_query'][0]['value'] );
 	}
 
 	public function test_a_person_who_cannot_edit_the_post_is_refused(): void {
