@@ -114,7 +114,7 @@ final class BlockRevisions {
 				'date'     => gmdate( 'c', (int) strtotime( $revision->post_date_gmt . ' UTC' ) ),
 				'author'   => $author ? $author->display_name : '',
 				'autosave' => false !== wp_is_post_autosave( $revision ),
-				'blocks'   => parse_blocks( $revision->post_content ),
+				'content'  => $revision->post_content,
 			);
 		}
 
