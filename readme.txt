@@ -1,6 +1,6 @@
 === Axle Block Restore ===
 Contributors: aryanjasala
-Tags: revisions, block editor, undo, restore, blocks
+Tags: revisions, restore, undo, block editor, gutenberg
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
@@ -8,7 +8,7 @@ Stable tag: 3.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Bring back one block from an old revision, such as a deleted paragraph or an earlier version of a section, without undoing every edit since.
+Deleted a paragraph last week? Bring back that one block from a revision and keep every edit made since.
 
 == Description ==
 
@@ -95,7 +95,7 @@ A group, columns or any block with inner blocks comes back with everything insid
 
 Templates, template parts and synced patterns have revisions too, and the same two menu entries work on them. A block inside a template part restores from the part's own revisions. The command palette (Ctrl+K, ⌘K) has "Restore blocks from a revision", "Restore selected block from a revision", "Show history of selected block", "Find text in old revisions" and "Show removed blocks".
 
-Every restore is a normal edit: press Ctrl+Z (⌘Z on a Mac) to undo it, and nothing is saved until you update the post.
+Every restore is a normal edit: press Ctrl+Z (⌘Z on a Mac) to undo it. A published post does not change until you update it. WordPress autosaves the edit like any other, and on your own draft the autosave can save it into the draft.
 
 * "Show changes" highlights the words that differ between the block now and its old version.
 * Previews show each block as it looked in that revision.
@@ -104,7 +104,7 @@ Every restore is a normal edit: press Ctrl+Z (⌘Z on a Mac) to undo it, and not
 * Revisions are loaded without rendering them on the server, so posts with many revisions open quickly.
 * For developers and agents: WP-CLI commands (`wp axle-block-restore`) that find and restore blocks, read-only abilities that list revisions, find text, read the history of a block, list your unsaved work, list the pages that link to an anchor and list links to anchors that are gone, and Site Health tests for post types that keep no revisions, for the anchor index and for links to anchors that are gone.
 
-No settings, apart from the reminder checkbox on each person's profile. The only things stored are a small note of which posts link to an anchor of which other posts, kept as hidden post meta, the result of the last check for links to anchors that are gone, kept as one option, and, for people who turned the reminder on, that choice and the posts they were reminded about, kept as user meta. All of it is removed when you delete the plugin, and the choice is part of WordPress's personal data export and erase tools.
+No settings, apart from the reminder checkbox on each person's profile. What it stores: a small note of which posts link to an anchor of which other posts, kept as hidden post meta, the result of the last check for links to anchors that are gone, a few options that track the background jobs, a short-lived cache for the Unsaved work widget, and, for people who turned the reminder on, that choice and the posts they were reminded about, kept as user meta. All of it is removed when you delete the plugin, and the choice is part of WordPress's personal data export and erase tools.
 
 Free and open source under the GPL. No pro version, no upsells, no ads in wp-admin, no tracking. And it stays that way.
 
@@ -113,6 +113,22 @@ Free and open source under the GPL. No pro version, no upsells, no ads in wp-adm
 **Every hook** is in the [guide on axlewp.com](https://axlewp.com/docs/axle-block-restore/).
 
 == Frequently Asked Questions ==
+
+= I deleted a block by mistake. Can I get it back? =
+
+Yes, if it is in a revision, or, while the editor is still open, in its copy of the last save. Open "Restore blocks from a revision" in the document sidebar, pick a revision and click "Restore it here". The Removed blocks tab lists blocks that were in the newest 20 revisions, by default, and are gone now. If revisions are turned off and the post has already been saved and reloaded, there is usually nothing to restore from.
+
+= Can I see a colleague's autosave that never got saved? =
+
+Yes, if you can edit other people's posts and the autosave is newer than the last save of the post. The revision list starts with unsaved work from other people, and you can restore blocks from it. An autosave is replaced the next time its author edits.
+
+= Will restoring from a revision throw away what I have typed since? =
+
+No. A block restore is a normal edit inside the editor. It replaces or adds only the block you choose, and its footnotes, and you can undo it with Ctrl+Z. It is saved like any other edit, so a published post does not change until you update it.
+
+= Can I keep both versions and compare them? =
+
+Yes. "Insert below as a copy" puts the old version under the current block, and "Show changes" highlights the words that differ.
 
 = How does it find "the same block" in an old revision? =
 
@@ -146,7 +162,7 @@ No. The sidebar only counts blocks with at least five words, or an anchor, and t
 
 Yes, partly. Where a template is locked, or a block only allows some blocks inside it, WordPress refuses a new block, so replacing a whole block or inserting a copy is refused there: the window stays open and says that nothing changed. **Restore content only** and **Restore styling only** change the block where it is, which a lock allows.
 
-= Does it bring back footnotes? =
+= Are footnotes restored along with the paragraph? =
 
 Yes. When a block with footnotes is restored, inserted as a copy or copied from another post, the notes it refers to are read from the revision it came from and added to the post. A note the post already has is left as it is. Only post types that have footnotes are touched. There is a filter to turn it off.
 
