@@ -265,8 +265,9 @@ final class Anchors implements Service {
 			)
 			: array(
 				'key'     => self::META_KEY,
-				'value'   => $post_id . '#',
-				'compare' => 'LIKE',
+				// Anchored at the start: a plain LIKE would also match the posts 112 and 512 for post 12.
+				'value'   => '^' . $post_id . '#',
+				'compare' => 'REGEXP', // phpcs:ignore WordPressVIPMinimum.Performance.RegexpCompare.compare_compare -- Runs on the rows of one meta key, and a LIKE cannot anchor at the start.
 			);
 
 		/**
