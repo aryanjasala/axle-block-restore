@@ -31,7 +31,11 @@ final class DeadAnchorsTest extends TestCase {
 
 	protected function setUp(): void {
 		parent::setUp();
-		( new \ReflectionProperty( DeadAnchors::class, 'targets' ) )->setValue( null, array() );
+		$targets = new \ReflectionProperty( DeadAnchors::class, 'targets' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$targets->setAccessible( true );
+		}
+		$targets->setValue( null, array() );
 		$this->rows  = array();
 		$this->posts = array(
 			// The page with the sections: one id, one name, one block anchor.

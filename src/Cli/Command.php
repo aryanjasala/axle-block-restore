@@ -561,7 +561,10 @@ final class Command {
 				\WP_CLI::error( 'The index of links is not complete. Run: wp axle-block-restore anchors-index' );
 			}
 			$result = DeadAnchors::scan_now();
-			\WP_CLI::log( sprintf( 'Found %d links to anchors that are gone.', $result['total'] ) );
+			// The other formats are read by scripts, so nothing else may be printed with them.
+			if ( 'table' === ( $assoc_args['format'] ?? 'table' ) ) {
+				\WP_CLI::log( sprintf( 'Found %d links to anchors that are gone.', $result['total'] ) );
+			}
 		}
 
 		$items = array();

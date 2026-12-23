@@ -121,7 +121,7 @@ test.describe( 'Axle Block Restore', () => {
 
 		// No ability puts a block back, and the unsaved work one lists the person's own work only.
 		const listed = await rest( 'GET', '/wp-abilities/v1/abilities?category=axle-block-restore' );
-		expect( listed.body.map( ( ability ) => ability.name ).sort() ).toEqual( [ 'axle-block-restore/block-history', 'axle-block-restore/find-deleted', 'axle-block-restore/find-text', 'axle-block-restore/list-anchor-links', 'axle-block-restore/list-revisions', 'axle-block-restore/list-unsaved-work' ] );
+		expect( listed.body.map( ( ability ) => ability.name ).sort() ).toEqual( [ 'axle-block-restore/block-history', 'axle-block-restore/find-deleted', 'axle-block-restore/find-text', 'axle-block-restore/list-anchor-links', 'axle-block-restore/list-dead-anchors', 'axle-block-restore/list-revisions', 'axle-block-restore/list-unsaved-work' ] );
 		// Every one is marked read-only, and public, which MCP clients need before they list it.
 		expect( JSON.parse( wpEval( `echo wp_json_encode( array_values( array_filter( array_map( function ( $ability ) { $meta = $ability->get_meta(); return ( ! empty( $meta['public'] ) && ! empty( $meta['mcp']['public'] ) && true === ( $meta['annotations']['readonly'] ?? null ) && false === ( $meta['annotations']['destructive'] ?? null ) ) ? '' : $ability->get_name(); }, wp_get_abilities() ), function ( $name ) { return 0 === strpos( $name, 'axle-block-restore/' ); } ) ) );` ) ) ).toEqual( [] );
 
