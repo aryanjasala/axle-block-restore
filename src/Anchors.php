@@ -117,6 +117,31 @@ final class Anchors implements Service {
 	}
 
 	/**
+	 * Posts found for an address, for the rest of this request.
+	 *
+	 * @var array<string,int>
+	 */
+	private static $addresses = array();
+
+	/**
+	 * The post an address on this site points at, or 0.
+	 *
+	 * `url_to_postid()` runs the rewrite rules and can query, and a batch of posts links to the same few pages, so the
+	 * answer is kept for the request. A save starts with an empty list, so a changed slug is never read from it.
+	 *
+	 * @param string $address Link address.
+	 * @return int
+	 */
+	private static function post_for_address( string $address ): int {
+		if ( ! isset( self::$addresses[ $address ] ) ) {
+			// Runs when a post is saved, not on page views.
+			self::$addresses[ $address ] = (int) url_to_postid( $address ); // phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.url_to_postid_url_to_postid
+		}
+
+		return self::$addresses[ $address ];
+	}
+
+	/**
 	 * Links in a text that end in an anchor, as `target#fragment` values.
 	 *
 	 * A link with no address, such as `#pricing`, points at the post itself. A link to another address counts when it
@@ -160,8 +185,7 @@ final class Anchors implements Service {
 				if ( '' !== $host && 0 !== strcasecmp( $host, $home ) ) {
 					continue;
 				}
-				// Runs when a post is saved, not on page views, so the uncached lookup is fine.
-				$target = (int) url_to_postid( $address ); // phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.url_to_postid_url_to_postid
+				$target = self::post_for_address( $address );
 			}
 			if ( $target > 0 ) {
 				$values[ $target . '#' . $fragment ] = true;
@@ -210,6 +234,7 @@ final class Anchors implements Service {
 	 */
 	public function on_save( $post_id, \WP_Post $post ): void {
 		unset( $post_id );
+		self::$addresses = array();
 		self::index_post( $post );
 	}
 
@@ -403,6 +428,8 @@ final class Anchors implements Service {
 			$last = (int) $id;
 			++$count;
 		}
+
+		self::$addresses = array();
 
 		if ( $count < $size ) {
 			update_option( self::OPTION_DONE, self::types_key(), false );
