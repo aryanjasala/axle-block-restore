@@ -200,10 +200,12 @@ final class Reminders implements Service {
 			if ( isset( $sent[ $post_id ] ) && $sent[ $post_id ] >= (string) $row->post_modified_gmt ) {
 				continue;
 			}
-			$edit = (string) get_edit_post_link( $post_id, 'raw' );
-			if ( '' === $edit ) {
+			// get_edit_post_link() gives no link when the current user cannot edit the post, and WP-Cron has no current user.
+			$type = get_post_type_object( $post->post_type );
+			if ( ! $type || '' === (string) $type->_edit_link ) {
 				continue;
 			}
+			$edit    = admin_url( sprintf( $type->_edit_link . '&action=edit', $post_id ) );
 			$items[] = array(
 				'post_id'     => $post_id,
 				'title'       => get_the_title( $post ),

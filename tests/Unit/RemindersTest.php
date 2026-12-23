@@ -107,7 +107,7 @@ final class RemindersTest extends TestCase {
 		Functions\when( 'get_post_types' )->justReturn( array( 'post' => 'post' ) );
 		Functions\when( 'post_type_exists' )->justReturn( true );
 		Functions\when( 'post_type_supports' )->justReturn( true );
-		Functions\when( 'get_post_type_object' )->justReturn( (object) array( 'show_in_rest' => true, 'cap' => (object) array( 'edit_posts' => 'edit_posts' ) ) );
+		Functions\when( 'get_post_type_object' )->justReturn( (object) array( 'show_in_rest' => true, '_edit_link' => 'post.php?post=%d', 'cap' => (object) array( 'edit_posts' => 'edit_posts' ) ) );
 		Functions\when( 'get_post' )->alias(
 			static function ( $id ) {
 				return new \WP_Post( array( 'ID' => $id, 'post_type' => 'post' ) );
@@ -118,9 +118,11 @@ final class RemindersTest extends TestCase {
 				return 'Post ' . $post->ID;
 			}
 		);
-		Functions\when( 'get_edit_post_link' )->alias(
-			static function ( $id ) {
-				return 'https://example.test/wp-admin/post.php?post=' . $id . '&action=edit';
+		// WP-Cron has no current user, so core gives no edit link there.
+		Functions\when( 'get_edit_post_link' )->justReturn( null );
+		Functions\when( 'admin_url' )->alias(
+			static function ( $path ) {
+				return 'https://example.test/wp-admin/' . $path;
 			}
 		);
 		Functions\when( 'add_query_arg' )->alias(
