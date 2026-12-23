@@ -37,7 +37,7 @@ final class Plugin {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
 
-			$services = array( new Assets(), new RevisionAuthor(), new RevisionContent(), new PostSearch(), new Autosaves(), new Footnotes(), new Unsaved(), new Anchors(), new DeadAnchors(), new DeepLink(), new Abilities(), new Revisions(), new AnchorIndex(), new DeadAnchorsHealth() );
+			$services = array( new Assets(), new RevisionAuthor(), new RevisionContent(), new PostSearch(), new Autosaves(), new Footnotes(), new Unsaved(), new Reminders(), new RemindersProfile(), new RemindersPrivacy(), new Anchors(), new DeadAnchors(), new DeepLink(), new Abilities(), new Revisions(), new AnchorIndex(), new DeadAnchorsHealth() );
 			foreach ( $services as $service ) {
 				$service->register();
 			}

@@ -53,6 +53,7 @@ WordPress revisions are all or nothing. If someone deleted a paragraph last week
 - **Unsaved work from other people**: a colleague's autosave appears in the window with its age, for people who may edit other people's posts. Any block in it can be restored or inserted as a copy
 - **Footnotes come back with their paragraph**: restoring a block that has footnotes also brings the note text, which lives in the post's meta, and never changes a note the post already has
 - **Unsaved work, site-wide**: a Dashboard widget, a REST route and `wp axle-block-restore unsaved` list every post with an autosave newer than its last save, with who and how long ago, and a link that opens the restore window on it
+- **Unsaved work reminder**: a person who opts in on their profile gets one short email a day at most, listing their own autosaves that are newer than the post and at least a day old, with a link that opens the restore window
 - **Anchor guard**: when you remove or rename an anchor that other pages link to, the editor names those pages before you save, and offers the anchor back
 - **Dead anchors**: a daily check, a Site Health test, `wp axle-block-restore dead-anchors` and a read-only ability name every link on the site whose `#anchor` is gone from the page it points at, with the page that holds the link
 - **A link that opens a block's history** (`post.php?post=12&action=edit&axle-block-restore=history&revision=345&path=2`) for other plugins to use
@@ -121,6 +122,9 @@ src/
 ├── Autosaves.php         other people's autosaves: who may see them, the list route
 ├── Footnotes.php         footnotes that come back with a restored block
 ├── Unsaved.php           unsaved work across the site: widget and route
+├── Reminders.php         the daily unsaved work reminder
+├── RemindersProfile.php  the opt-in checkbox on the profile
+├── RemindersPrivacy.php  privacy text, exporter and eraser for the reminder
 ├── Anchors.php           the anchor link index and its route
 ├── DeadAnchors.php       links whose anchor is gone
 ├── DeepLink.php          renames revision to axle-revision on history links

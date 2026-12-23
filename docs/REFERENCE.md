@@ -228,6 +228,7 @@ Restoring only the content or only the styling is an editor feature: the saved m
 | `wp axle-block-restore unsaved [--limit=20]` | Posts with an autosave newer than the last save. Without `--user` it sees every autosave |
 | `wp axle-block-restore anchors <post> [--anchor=<anchor>]` | Pages that link to anchors of a post |
 | `wp axle-block-restore anchors-index` | Builds the index of anchor links for every post, in batches |
+| `wp axle-block-restore remind [--dry-run]` | Sends the unsaved work reminders now, or lists who would get one |
 | `wp axle-block-restore dead-anchors [--rescan] [--limit=200]` | Links whose `#anchor` is gone from the page they point at. `--rescan` checks every link now |
 
 Without `--user`, `restore` saves the rest of the post as it is, embeds and scripts included: WP-CLI turns WordPress's HTML filter (kses) off when no user is given. With `--user`, that person's rights apply, as in the editor: for someone without `unfiltered_html`, WordPress filters the whole post, not only the restored block.
@@ -241,6 +242,16 @@ A footnote in a paragraph is only a marker (`<sup data-fn="...">`). The text of 
 WordPress keeps an autosave for each person who edits a post, and shows it only when that post is opened. The **Unsaved work** widget on the Dashboard, `GET /axle-block-restore/v1/unsaved`, `wp axle-block-restore unsaved` and the `list-unsaved-work` ability list posts that have an autosave newer than the post's last save, newest first, with who and how long ago. The link opens the post with the restore window on that autosave.
 
 A person always sees their own unsaved work on posts they can edit. Other people's autosaves need the same capability the restore window asks for (`axle_block_restore_autosaves_capability`). Everyone else gets no name, no title and no count. Only autosaves from the last 30 days are read (`axle_block_restore_unsaved_days`), 200 at a time (`axle_block_restore_unsaved_scan`). The list is read once a minute at most, and saving or trashing a post clears it (`axle_block_restore_unsaved_cache_seconds`, zero turns it off). The ability returns the person's own work only, as the other abilities leave other people's autosaves out.
+
+## Unsaved work reminder
+
+WordPress shows an autosave only when the post is opened again, so a laptop that died on Tuesday leaves work nobody asks about. A daily WP-Cron run (`axle_block_restore_remind_unsaved`) reads autosaves that are newer than their post's last save and at least 24 hours old (`axle_block_restore_reminder_after_hours`), up to 7 days back (`axle_block_restore_reminder_days`), at most 500 per run. Each person who opted in gets one plain text email listing their own posts, up to 10 (`axle_block_restore_reminder_max_posts`), each with the link that opens the restore window on that autosave.
+
+Nobody gets mail until they tick **Email me when I leave unsaved work on a post** under **Unsaved work** on their profile. A site that wants it on for everybody returns true from `axle_block_restore_reminder_default`; a person's own choice, yes or no, always wins. `axle_block_restore_reminders_enabled` turns the whole thing off, and the checkbox with it.
+
+The recipient's own rights decide what is listed: the post type's capability and `edit_post` for each post, checked for that person, not for whoever runs the job. An autosave is mailed once. A note per post (the autosave's write time) is kept in the person's user meta, and the post is mailed about again only after the autosave is written to again and is old enough again. `wp axle-block-restore remind` runs it now, and `--dry-run` lists who would get mail and for which posts without sending or remembering anything.
+
+The choice and the notes are personal data. They are in the personal data export and erased by the eraser, and the privacy policy guide has a suggested text. Deleting the plugin removes them.
 
 ## Anchor guard
 
@@ -324,6 +335,15 @@ PHP:
 | `axle_block_restore_anchor_scan` | filter | `( int $max )`. Most pages read for one question about anchors. Default 200 |
 | `axle_block_restore_anchor_links_limit` | filter | `( int $max )`. Most pages listed for one anchor. Default 20 |
 | `axle_block_restore_anchor_batch` | filter | `( int $size )`. Posts per indexing batch. Default 50 |
+| `axle_block_restore_reminders_enabled` | filter | `( bool $enabled )`. Whether the daily unsaved work reminder runs, and the profile checkbox shows. Default true |
+| `axle_block_restore_reminder_default` | filter | `( bool $default, int $user_id )`. Whether people who never chose get the reminder. Default false |
+| `axle_block_restore_reminder_after_hours` | filter | `( int $hours )`. How old an autosave must be to count as forgotten. Default 24, at least 1 |
+| `axle_block_restore_reminder_days` | filter | `( int $days )`. How far back a forgotten autosave is still mailed about. Default 7 |
+| `axle_block_restore_reminder_scan` | filter | `( int $scan )`. Autosaves one read of the daily run takes, one batch after another until none are left. Default 500 |
+| `axle_block_restore_reminder_max_posts` | filter | `( int $max )`. Posts one reminder lists. Default 10 |
+| `axle_block_restore_reminder_items` | filter | `( array $items, WP_User $user )`. The posts one person is reminded about, after their own rights were checked. Each: `post_id`, `title`, `autosave_id`, `date_gmt`, `link` |
+| `axle_block_restore_reminder_mail` | filter | `( array $mail, WP_User $user, array $items )`. `to`, `subject` and `message` before sending. An empty `to` skips the person |
+| `axle_block_restore_reminder_sent` | action | `( int $user_id, array $items )`. After a reminder was sent |
 | `axle_block_restore_dead_anchors_enabled` | filter | `( bool $enabled )`. Whether the site is checked for links to anchors that are gone. Default true |
 | `axle_block_restore_dead_anchors_ignore` | filter | `( string[] $fragments )`. Fragments the check never reports. Default `top`, `comments`, `respond`, `content`, `main`, `primary` |
 | `axle_block_restore_dead_anchors_target_anchors` | filter | `( string[] $anchors, int $post_id )`. Anchors a page has, for the check. Add the ones a theme makes when the page is shown |
@@ -437,4 +457,4 @@ The plugin adds five read-only routes and one read-only field to revision respon
 
 ## Data
 
-Restores are normal editor changes, saved when the post is updated. The only thing the plugin stores is the index of anchor links: one `_axle_block_restore_anchor_link` meta row per link on the linking post, two options (`axle_block_restore_anchors_indexed`, `axle_block_restore_anchors_cursor`) and one WP-Cron event (`axle_block_restore_index_anchors`) while the first index is built. The dead anchor check keeps its last result in one option (`axle_block_restore_dead_anchors`, plus `axle_block_restore_dead_anchors_scan` while a pass runs) and uses the WP-Cron event `axle_block_restore_scan_dead_anchors`. Deleting the plugin removes all of it, on every site of a network. The index and the result hold post IDs and anchor names, no personal data.
+Restores are normal editor changes, saved when the post is updated. The only thing the plugin stores for restoring is the index of anchor links: one `_axle_block_restore_anchor_link` meta row per link on the linking post, two options (`axle_block_restore_anchors_indexed`, `axle_block_restore_anchors_cursor`) and one WP-Cron event (`axle_block_restore_index_anchors`) while the first index is built. The dead anchor check keeps its last result in one option (`axle_block_restore_dead_anchors`, plus `axle_block_restore_dead_anchors_scan` while a pass runs) and uses the WP-Cron event `axle_block_restore_scan_dead_anchors`. The reminder keeps one user meta key for the choice (`axle_block_restore_reminders`) and one per site for the posts a person was told about (`<prefix>axle_block_restore_reminded`). Deleting the plugin removes all of it, on every site of a network. The index and the result hold post IDs and anchor names, no personal data.

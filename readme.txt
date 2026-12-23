@@ -67,6 +67,10 @@ A footnote in a paragraph is only a marker. The text of the note is kept in the 
 
 The Dashboard has an **Unsaved work** widget. It lists every post with an autosave newer than the post's last save, with who left it and how long ago. Click one to open the post with the restore window on that autosave. You always see your own unsaved work on posts you can edit. You only see other people's if you may edit other people's posts, and nobody else gets a name, a title or a count. `wp axle-block-restore unsaved` lists the same.
 
+**Get a reminder about work you forgot to save**
+
+If you tick **Email me when I leave unsaved work on a post** in your profile, you get one short email a day at most, listing your own autosaves that are newer than the post and at least a day old. Each line has a link that opens the post with the restore window on that autosave. You are mailed about an autosave once, until you work on it again. Nobody gets mail unless they opt in. `wp axle-block-restore remind --dry-run` shows who would get one.
+
 **Know who links to an anchor before you remove it**
 
 If you remove or rename a block's anchor and other pages link to it (`/about/#team`), the editor names those pages before you save, and offers **Put the anchor back**. Links that end in an anchor are noted when a post is saved, so nothing scans your whole site while you edit.
@@ -100,7 +104,7 @@ Every restore is a normal edit: press Ctrl+Z (⌘Z on a Mac) to undo it, and not
 * Revisions are loaded without rendering them on the server, so posts with many revisions open quickly.
 * For developers and agents: WP-CLI commands (`wp axle-block-restore`) that find and restore blocks, read-only abilities that list revisions, find text, read the history of a block, list your unsaved work, list the pages that link to an anchor and list links to anchors that are gone, and Site Health tests for post types that keep no revisions, for the anchor index and for links to anchors that are gone.
 
-No settings. The only things stored are a small note of which posts link to an anchor of which other posts, kept as hidden post meta, and the result of the last check for links to anchors that are gone, kept as one option. Both are removed when you delete the plugin.
+No settings, apart from the reminder checkbox on each person's profile. The only things stored are a small note of which posts link to an anchor of which other posts, kept as hidden post meta, the result of the last check for links to anchors that are gone, kept as one option, and, for people who turned the reminder on, that choice and the posts they were reminded about, kept as user meta. All of it is removed when you delete the plugin, and the choice is part of WordPress's personal data export and erase tools.
 
 Free and open source under the GPL. No pro version, no upsells, no ads in wp-admin, no tracking. And it stays that way.
 
