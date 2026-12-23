@@ -4,7 +4,7 @@ Tags: revisions, block editor, undo, restore, blocks
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.4.0
+Stable tag: 3.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -181,6 +181,21 @@ Attributes with `role: content` in a block's `block.json`, and text read from th
 7. A colleague's unsaved work, listed first in the revision list, with its age.
 
 == Changelog ==
+
+= 3.5.0 =
+* New: email people about unsaved work they forgot
+* New: find links that jump to an anchor that is gone
+* Fix: no empty links in the unsaved work widget
+* Fix: show when another person's autosave was last written
+* Fix: drop inline note marks from a restored copy
+* Fix: read a block history with less memory
+* Fix: look an address up once while links are indexed
+* Fix: list only the real anchors of the post asked about
+* Fix: rebuild the anchor index when post types change
+* Fix: say so when the anchor check could not finish
+* Fix: warn about menu links when an anchor is removed
+* Fix: stop the unsaved work widget scanning every revision
+* Fix: show your own unsaved work on a busy site
 
 = 3.4.0 =
 * New: footnotes, unsaved work and an anchor guard
