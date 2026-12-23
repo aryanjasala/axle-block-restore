@@ -32,7 +32,11 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase {
 		Functions\stubTranslationFunctions();
 		Functions\stubEscapeFunctions();
 
-		( new \ReflectionProperty( \AryanX\Axle\BlockRestore\Anchors::class, 'addresses' ) )->setValue( null, array() );
+		$addresses = new \ReflectionProperty( \AryanX\Axle\BlockRestore\Anchors::class, 'addresses' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$addresses->setAccessible( true );
+		}
+		$addresses->setValue( null, array() );
 		$this->options     = array();
 		\WP_Query::$queue = array();
 		\WP_Query::$made  = array();
