@@ -105,7 +105,15 @@ final class Unsaved implements Service {
 	 * Prints the widget.
 	 */
 	public function render_widget(): void {
-		$items = self::find();
+		// A type with no edit screen (a template, a pattern) has nowhere to open the restore window, so it stays out of the widget.
+		$items = array_values(
+			array_filter(
+				self::find(),
+				static function ( array $item ): bool {
+					return '' !== $item['link'];
+				}
+			)
+		);
 		if ( ! $items ) {
 			/**
 			 * Filters the line shown when nobody has unsaved work.
