@@ -84,13 +84,13 @@ final class AbilitiesTest extends TestCase {
 
 		$names = array_keys( $registered );
 		sort( $names );
-		$this->assertSame( array( 'axle-block-restore/block-history', 'axle-block-restore/find-deleted', 'axle-block-restore/find-text', 'axle-block-restore/list-anchor-links', 'axle-block-restore/list-revisions', 'axle-block-restore/list-unsaved-work' ), $names );
+		$this->assertSame( array( 'axle-block-restore/block-history', 'axle-block-restore/find-deleted', 'axle-block-restore/find-text', 'axle-block-restore/list-anchor-links', 'axle-block-restore/list-dead-anchors', 'axle-block-restore/list-revisions', 'axle-block-restore/list-unsaved-work' ), $names );
 		foreach ( $registered as $name => $args ) {
 			$this->assertTrue( $args['meta']['annotations']['readonly'], $name );
 			$this->assertFalse( $args['meta']['annotations']['destructive'], $name );
 			$this->assertIsArray( $args['execute_callback'], $name );
 			$this->assertNotSame( 'restore_block', $args['execute_callback'][1], $name );
-			if ( 'axle-block-restore/list-unsaved-work' === $name ) {
+			if ( in_array( $name, array( 'axle-block-restore/list-unsaved-work', 'axle-block-restore/list-dead-anchors' ), true ) ) {
 				$this->assertSame( 'can_list_unsaved', $args['permission_callback'][1], $name );
 				continue;
 			}
