@@ -4,7 +4,7 @@ Tags: revisions, restore, undo, block editor, gutenberg
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.5.0
+Stable tag: 3.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -197,6 +197,9 @@ Attributes with `role: content` in a block's `block.json`, and text read from th
 7. A colleague's unsaved work, listed first in the revision list, with its age.
 
 == Changelog ==
+
+= 3.6.0 =
+* New: name the plugin it works well with above the footer
 
 = 3.5.0 =
 * New: email people about unsaved work they forgot
