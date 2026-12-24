@@ -14,7 +14,7 @@
 	const { Fragment, useState, useEffect, useMemo, useRef } = wp.element;
 	const { __, sprintf, _n } = wp.i18n;
 	const { BlockPreview } = wp.blockEditor;
-	const { Modal, Button, Spinner, Notice, ToggleControl, SearchControl, SelectControl, Card, CardHeader, CardBody, PanelBody, TabPanel } = wp.components;
+	const { Modal, Button, Spinner, Notice, ToggleControl, SearchControl, SelectControl, Card, CardHeader, CardBody, PanelBody, TabPanel, ExternalLink } = wp.components;
 	const { useSelect, useDispatch } = wp.data;
 	const { parse, serialize, cloneBlock, createBlock, getBlockType } = wp.blocks;
 	const { addQueryArgs } = wp.url;
@@ -2634,8 +2634,24 @@
 							  )
 					);
 				}
-			)
+			),
+			! refused && ! error && worksWithLine( config().worksWith )
 		);
+	}
+
+	/**
+	 * The line about the plugin this one works with.
+	 *
+	 * @param {{name: string, url: string, text: string}} pair From the server. In `text`, %s is where the linked name goes.
+	 * @return {(Element|null)} Paragraph, or null when there is nothing to say.
+	 */
+	function worksWithLine( pair ) {
+		if ( ! pair || ! pair.text ) {
+			return null;
+		}
+
+		const parts = pair.text.split( '%s' );
+		return el( 'p', { className: 'axle-block-restore-works-with' }, parts[ 0 ], el( ExternalLink, { href: pair.url }, pair.name ), parts.slice( 1 ).join( '%s' ) );
 	}
 
 	/**

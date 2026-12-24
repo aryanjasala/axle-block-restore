@@ -7,6 +7,7 @@
 
 namespace AryanX\Axle\BlockRestore\Editor;
 
+use AryanX\Axle\BlockRestore\Admin\FamilyLine;
 use AryanX\Axle\BlockRestore\Anchors;
 use AryanX\Axle\BlockRestore\Autosaves;
 use AryanX\Axle\BlockRestore\Footnotes;
@@ -71,6 +72,8 @@ final class Assets implements Service {
 			'anchorGuard'     => 'post' === $screen->base && Anchors::enabled_for( (string) $screen->post_type ),
 			// Blocks removed since the last save are watched in the post editor only: the Site Editor saves many things at once.
 			'sinceSave'       => 'post' === $screen->base,
+			// The "Works well with" line at the bottom of the restore window, empty when there is nothing to say.
+			'worksWith'       => FamilyLine::line(),
 		);
 		wp_add_inline_script( 'axle-block-restore-matching', 'window.axleBlockRestore.config = ' . wp_json_encode( $config ) . ';' );
 		wp_register_script(

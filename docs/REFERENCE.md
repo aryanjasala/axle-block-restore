@@ -357,6 +357,7 @@ PHP:
 | `axle_block_restore_anchors_indexed` | action | `( int $post_id, string[] $links )`. After the anchor links of a post were indexed. Each link is `<target post ID>#<anchor>` |
 | `axle_block_restore_max_revisions` | filter | `( int $max )`. Most revisions the find abilities and commands look through. Default 50 |
 | `axle_block_restore_restored` | action | `( int $post_id, array $block, int $revision_id, string $mode )`. A block was saved back with `wp axle-block-restore restore` |
+| `axle_block_restore_works_with` | filter | `( array $pair )`. The "Works well with Activity Log with Undo" line at the bottom of the restore window: `name`, `url` and `text`, where `%s` becomes the linked name. It is hidden once that plugin is active. Return an empty array to hide it always |
 
 JavaScript, through `wp.hooks`:
 
