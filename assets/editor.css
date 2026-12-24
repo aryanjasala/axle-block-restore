@@ -4,6 +4,11 @@
 	padding-bottom: 0;
 }
 
+.axle-block-restore-works-with {
+	margin: 16px 0;
+	color: #757575;
+}
+
 .axle-block-restore-search {
 	margin-bottom: 16px;
 	max-width: 520px;
