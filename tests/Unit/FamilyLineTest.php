@@ -47,7 +47,7 @@ class FamilyLineTest extends TestCase {
 			'url'    => 'https://axlewp.com/plugins/activity-log-with-undo/',
 			'active' => 'activity-log-with-undo/activity-log-with-undo.php',
 			/* translators: %s: name of another plugin, linked. */
-			'text'   => __( 'Works well with %s: it lists restored blocks.', 'axle-block-restore' ),
+			'text'   => __( 'Works well with %s: a saved restore gets an Undo.', 'axle-block-restore' ),
 		);
 
 		$this->assertStringContainsString( '<a href="' . $pair['url'] . '">' . $pair['name'] . '</a>', $this->screen() );
@@ -59,7 +59,7 @@ class FamilyLineTest extends TestCase {
 			'url'    => 'https://axlewp.com/plugins/activity-log-with-undo/',
 			'active' => 'activity-log-with-undo/activity-log-with-undo.php',
 			/* translators: %s: name of another plugin, linked. */
-			'text'   => __( 'Works well with %s: it lists restored blocks.', 'axle-block-restore' ),
+			'text'   => __( 'Works well with %s: a saved restore gets an Undo.', 'axle-block-restore' ),
 		);
 		$this->active = array( $pair['active'] );
 

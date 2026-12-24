@@ -10,7 +10,7 @@ test.describe( 'Works well with', () => {
 
 		const line = modal.locator( '.axle-block-restore-works-with' );
 		await expect( line ).toContainText( 'Works well with Activity Log with Undo' );
-		await expect( line ).toContainText( ': it lists restored blocks.' );
+		await expect( line ).toContainText( ': a saved restore gets an Undo.' );
 		await expect( line.getByRole( 'link', { name: /Activity Log with Undo/ } ) ).toHaveAttribute( 'href', 'https://axlewp.com/plugins/activity-log-with-undo/' );
 	} );
 } );
